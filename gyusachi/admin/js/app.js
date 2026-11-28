@@ -60,9 +60,6 @@
   }
 
   Admin.logout = (msg) => {
-  $('btn-logout').addEventListener('click', () => Admin.logout());
-if ($('bar-logout')) $('bar-logout').addEventListener('click', () => Admin.logout());
-  }
     setToken(null); Admin.user = null; destroyCurrent(); showLogin(msg);
   };
 
@@ -139,6 +136,7 @@ if ($('bar-logout')) $('bar-logout').addEventListener('click', () => Admin.logou
   Admin.start = async () => {
     $('login-form').addEventListener('submit', login);
     $('btn-logout').addEventListener('click', () => Admin.logout());
+    if ($('bar-logout')) $('bar-logout').addEventListener('click', () => Admin.logout());
     $('btn-pass').addEventListener('click', () => { $('pw-old').value = ''; $('pw-new').value = ''; $('pw-err').textContent = ''; $('dlg-pass').showModal(); $('pw-old').focus(); });
     $('pass-form').addEventListener('submit', changePassword);
     $('pw-cancel').addEventListener('click', () => $('dlg-pass').close());
