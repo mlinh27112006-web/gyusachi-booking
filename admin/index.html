@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="vi">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,14 +8,16 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/admin/admin.css">
+  <link rel="stylesheet" href="/admin/admin.css?v=4">
   <link rel="stylesheet" href="/css/floorplan.css">
 </head>
+
 <body>
   <!-- Đăng nhập -->
   <main class="login" id="login-view" hidden>
     <form class="login-card" id="login-form" novalidate>
-      <div class="login-brand"><img class="login-logo" src="/img/logo.png" alt="" width="62" height="52"><span>GYU SACHI</span></div>
+      <div class="login-brand"><img class="login-logo" src="/img/logo.png" alt="" width="62" height="52"><span>GYU
+          SACHI</span></div>
       <h1>Đăng nhập quản trị</h1>
       <div class="fld">
         <label for="lg-user">Tên đăng nhập</label>
@@ -32,7 +35,8 @@
   <!-- Ứng dụng -->
   <div class="shell" id="app-view" hidden>
     <aside class="side" id="side">
-      <div class="side-brand"><img class="side-logo" src="/img/logo.png" alt="" width="48" height="40"><span class="side-name">GYU SACHI<small>Quản trị</small></span></div>
+      <div class="side-brand"><img class="side-logo" src="/img/logo.png" alt="" width="48" height="40"><span
+          class="side-name">GYU SACHI<small>Quản trị</small></span></div>
       <nav id="menu" aria-label="Chức năng"></nav>
       <div class="side-user">
         <div><strong id="u-name"></strong><span id="u-role"></span></div>
@@ -44,10 +48,9 @@
     </aside>
     <div class="main">
       <header class="bar">
-        <button class="icon-btn menu-toggle" type="button" id="menu-toggle" aria-label="Mở menu" aria-expanded="false">&#9776;</button>
+        <button class="icon-btn menu-toggle" type="button" id="menu-toggle" aria-label="Mở menu"
+          aria-expanded="false">&#9776;</button>
         <h1 id="screen-title"></h1>
-        <span class="spacer"></span>
-        <a class="maint-pill" id="maint-pill" href="#/maintenance" hidden>Đang bảo trì web</a>
         <button type="button" class="btn sm bar-logout" id="bar-logout">Đăng xuất</button>
       </header>
       <section class="content" id="screen" tabindex="-1"></section>
@@ -68,8 +71,10 @@
   <dialog id="dlg-pass">
     <form class="dlg" id="pass-form" novalidate>
       <h2>Đổi mật khẩu</h2>
-      <div class="fld"><label for="pw-old">Mật khẩu hiện tại</label><input id="pw-old" type="password" autocomplete="current-password"></div>
-      <div class="fld"><label for="pw-new">Mật khẩu mới</label><input id="pw-new" type="password" autocomplete="new-password"><small>Từ 8 ký tự, gồm cả chữ và số.</small></div>
+      <div class="fld"><label for="pw-old">Mật khẩu hiện tại</label><input id="pw-old" type="password"
+          autocomplete="current-password"></div>
+      <div class="fld"><label for="pw-new">Mật khẩu mới</label><input id="pw-new" type="password"
+          autocomplete="new-password"><small>Từ 8 ký tự, gồm cả chữ và số.</small></div>
       <p class="form-err" id="pw-err" role="alert"></p>
       <div class="dlg-actions">
         <button class="btn" type="button" id="pw-cancel">Hủy</button>
@@ -81,11 +86,12 @@
   <div class="toast" id="toast" role="alert"></div>
 
   <script src="/js/floorplan.js"></script>
-  <script src="/admin/js/app.js"></script>
+  <script src="/admin/js/app.js?v=4"></script>
   <script src="/admin/js/screens-reservations.js"></script>
   <script src="/admin/js/screens-tables.js"></script>
   <script src="/admin/js/screens-admin.js"></script>
   <script src="/admin/js/screens-extra.js"></script>
   <script>Admin.start();</script>
 </body>
+
 </html>

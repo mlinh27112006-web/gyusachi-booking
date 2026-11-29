@@ -1179,7 +1179,7 @@ a.btn {
   border-color: #e3b5b7;
 }
 
-/* Sửa lỗi thanh công cụ điện thoại che mất nút Đăng xuất ở đáy menu và trên thanh tiêu đề */
+/* Sửa lỗi menu và nút Đăng xuất trên điện thoại */
 @media (max-width: 860px) {
   .bar h1 {
     flex: 1;
@@ -1196,6 +1196,10 @@ a.btn {
 
   .side {
     height: 100dvh;
+  }
+
+  .side.open~.main {
+    cursor: pointer;
   }
 
   .side-user {

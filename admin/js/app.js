@@ -141,6 +141,19 @@
     $('pass-form').addEventListener('submit', changePassword);
     $('pw-cancel').addEventListener('click', () => $('dlg-pass').close());
     $('menu-toggle').addEventListener('click', () => { const open = $('side').classList.toggle('open'); $('menu-toggle').setAttribute('aria-expanded', String(open)); });
+
+    // Bấm vào bất kỳ mục nào trong menu (kể cả mục đang chọn) đều tự đóng menu
+    $('menu').addEventListener('click', (e) => {
+      if (e.target.closest('a')) closeMenu();
+    });
+
+    // Bấm ra ngoài thanh menu trên điện thoại thì tự đóng menu
+    document.addEventListener('click', (e) => {
+      if (!$('side').classList.contains('open')) return;
+      if ($('side').contains(e.target) || $('menu-toggle').contains(e.target)) return;
+      closeMenu();
+    });
+
     window.addEventListener('hashchange', route);
     // Cùng một tài khoản đăng xuất ở tab khác thì tab này cũng thoát.
     window.addEventListener('storage', (e) => { if (e.key === TOKEN_KEY && !e.newValue && Admin.user) Admin.logout(); });
