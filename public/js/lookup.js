@@ -24,8 +24,7 @@
   // Mã đặt bàn: tự viết hoa, tự thêm dấu gạch ngang sau GYU.
   function formatCode(v) {
     const raw = v.toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (raw.length <= 3) return raw;
-    return raw.length > 7 ? `${raw.slice(0, 3)}-${raw.slice(3, 7)}-${raw.slice(7, 11)}` : `${raw.slice(0, 3)}-${raw.slice(3, 7)}`;
+    return raw.length > 3 ? `${raw.slice(0, 3)}-${raw.slice(3, 7)}` : raw;
   }
 
   function render() {
@@ -48,7 +47,6 @@
     else if (!d.canCancel && d.status === 'confirmed') { msg.hidden = false; msg.textContent = t('cannotCancel', { hotline }); }
     else msg.hidden = true;
     $('cancel-btn').hidden = !d.canCancel;
-    $('ics-btn').hidden = d.status !== 'confirmed';
     $('cancel-ask').hidden = true; $('result-actions').hidden = false;
   }
 
@@ -62,7 +60,7 @@
     busy = true; const b = $('find-btn'); b.disabled = true; b.textContent = t('finding');
     try {
       const data = await api('/api/reservations/lookup', { phone, code });
-      current = { phone, code, data }; lastMsg = null; render(); remember(phone, code);
+      current = { phone, code, data }; lastMsg = null; render();
       $('r-code').parentElement.scrollIntoView({ block: 'center' });
     } catch (e) {
       if (e.code === 'INVALID_PHONE') fieldError('e-phone', errText(e));
@@ -84,29 +82,23 @@
     } finally { busy = false; y.disabled = false; y.textContent = t('cancelYes'); }
   }
 
-  // Nhớ lượt vừa tra cứu trên chính thiết bị này để lần sau khỏi gõ lại (chỉ lưu trong trình duyệt của khách).
-  function remember(phone, code) { try { localStorage.setItem('gyu:last', JSON.stringify({ phone, code })); } catch (e) { /* bỏ qua */ } }
-  function recall() {
-    try {
-      const v = JSON.parse(localStorage.getItem('gyu:last') || 'null'); const q = new URLSearchParams(location.search);
-      if (v && v.phone && !$('l-phone').value) $('l-phone').value = v.phone;
-      if (v && v.code && !$('l-code').value) $('l-code').value = v.code;
-      if (q.get('code') && !$('l-code').value) $('l-code').value = formatCode(q.get('code'));
-    } catch (e) { /* bỏ qua */ }
-  }
-
   async function init() {
     I18N.apply();
     try { const s = await (await fetch('/api/settings')).json(); hotline = s.hotline; $('foot-hotline').textContent = hotline; $('foot-hotline').href = `tel:${hotline}`; } catch (e) { /* hotline chỉ là phụ */ }
     document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => I18N.setLang(b.dataset.lang, () => { render(); })));
     $('find-form').addEventListener('submit', find);
-    recall();
-    $('ics-btn').addEventListener('click', () => { if (current) window.GyuICS.download(current.data, hotline, I18N.lang || document.documentElement.lang); });
     $('l-code').addEventListener('input', (e) => { const v = formatCode(e.target.value); if (v !== e.target.value) e.target.value = v; });
     $('cancel-btn').addEventListener('click', () => { $('cancel-q').textContent = t('cancelAsk'); $('cancel-ask').hidden = false; $('result-actions').hidden = true; $('cancel-keep').focus(); });
     $('cancel-keep').addEventListener('click', () => { $('cancel-ask').hidden = true; $('result-actions').hidden = false; $('cancel-btn').focus(); });
     $('cancel-yes').addEventListener('click', doCancel);
     $('again').addEventListener('click', () => { current = null; $('l-code').value = ''; render(); $('l-phone').focus(); });
+    try {
+      const saved = JSON.parse(localStorage.getItem('gyu_last_booking') || 'null');
+      if (saved && saved.code && saved.phone) {
+        $('l-phone').value = saved.phone;
+        $('l-code').value = formatCode(saved.code);
+      }
+    } catch (e) { /* bỏ qua */ }
     render();
   }
   init();

@@ -3,37 +3,7 @@ const { getSettings, getOpeningHours } = require('../settings');
 const rules = require('../services/bookingRules');
 const tableService = require('../services/tableService');
 const reservationService = require('../services/reservationService');
-const reminders = require('../services/reminderService');
 const staffRes = require('../services/staffReservationService');
-
-// Chống dò mã đặt bàn: sai quá MAX_FAILS lần trong cửa sổ thì khóa tạm. Đếm theo cả địa chỉ IP lẫn số điện thoại,
-// lưu trong bộ nhớ (khởi động lại máy chủ là xóa sạch).
-const MAX_FAILS = 5;
-const LOCK_MS = 10 * 60 * 1000;
-const attempts = new Map(); // khóa -> { fails, first, lockedUntil }
-// IP thật do Express tính theo 'trust proxy' (server.js). Không dùng phần đầu của X-Forwarded-For vì khách tự khai được.
-const ipOf = (req) => req.ip || (req.socket && req.socket.remoteAddress) || 'unknown';
-function lookupKeys(req, phone) { return [`ip:${ipOf(req)}`, ...(phone ? [`phone:${phone}`] : [])]; }
-function assertNotLocked(keys, now = Date.now()) {
-  let wait = 0;
-  for (const k of keys) { const e = attempts.get(k); if (e && e.lockedUntil > now) wait = Math.max(wait, e.lockedUntil - now); }
-  if (wait > 0) {
-    throw new AppError(429, `Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau ${Math.ceil(wait / 60000)} phút hoặc gọi hotline để được hỗ trợ`, 'TOO_MANY_ATTEMPTS');
-  }
-}
-function recordFail(keys, now = Date.now()) {
-  // Đầy thì chỉ bỏ các mục cũ nhất, không xóa hết (xóa hết sẽ mở khóa cho mọi IP/số điện thoại đang bị khóa).
-  while (attempts.size > 5000) attempts.delete(attempts.keys().next().value);
-  for (const k of keys) {
-    let e = attempts.get(k);
-    if (!e || now - e.first > LOCK_MS) e = { fails: 0, first: now, lockedUntil: 0 };
-    e.fails += 1;
-    if (e.fails >= MAX_FAILS) e.lockedUntil = now + LOCK_MS;
-    attempts.set(k, e);
-  }
-}
-// Chỉ tính là "nhập sai" khi không tìm thấy lượt đặt hoặc mã sai định dạng.
-const isGuessFail = (err) => err && (err.code === 'NOT_FOUND' || err.code === 'INVALID_CODE');
 
 const body = (req) => (req.body && typeof req.body === 'object' ? req.body : {});
 
@@ -52,15 +22,13 @@ async function availability(req, res, next) {
     const date = rules.validateDate(req.query.date, settings);
     const party = rules.validateParty(req.query.party, settings);
     const times = rules.slotsForDate(date, hours, settings);
-    // Một truy vấn cho cả ngày; nếu lỗi thì quay về cách cũ (mỗi giờ một truy vấn) để khách vẫn đặt được.
-    const starts = times.map((time) => `${date} ${time}:00+07`);
-    let counts;
-    try { counts = await tableService.countAvailableMany({ starts, holdMinutes: settings.hold_minutes, party }); }
-    catch (e) {
-      counts = [];
-      for (const start of starts) counts.push(await tableService.countAvailable({ start, holdMinutes: settings.hold_minutes, party }));
+    const slots = [];
+    for (const time of times) {
+      const count = await tableService.countAvailable({
+        start: `${date} ${time}:00+07`, holdMinutes: settings.hold_minutes, party,
+      });
+      slots.push({ time, available: count });
     }
-    const slots = times.map((time, i) => ({ time, available: counts[i] }));
     res.json({ date, party, slots });
   } catch (err) { next(err); }
 }
@@ -74,11 +42,22 @@ async function tableMap(req, res, next) {
   } catch (err) { next(err); }
 }
 
+async function assertNotInMaintenance(settings, isLookup) {
+  if (settings.maintenance_mode !== 'true') return;
+  if (isLookup && settings.maintenance_allow_lookup !== 'false') return;
+  throw new AppError(
+    503,
+    `${settings.maintenance_message || 'Hệ thống đang bảo trì.'} Vui lòng gọi hotline ${settings.hotline}.`,
+    'MAINTENANCE_MODE'
+  );
+}
+
 // POST /api/locks : giữ bàn 5 phút khi khách chọn bàn.
 async function createLock(req, res, next) {
   try {
     const b = body(req);
     const { settings, party, start, holdMinutes } = await parseSlot(b.date, b.time, b.party);
+    await assertNotInMaintenance(settings, false);
     const tableId = rules.validateId(b.tableId);
     const token = rules.isUuid(b.lockToken) ? b.lockToken : null;
     const lock = await tableService.acquireLock({
@@ -101,7 +80,8 @@ async function releaseLock(req, res, next) {
 async function createPublic(req, res, next) {
   try {
     const b = body(req);
-    const { party, start, holdMinutes } = await parseSlot(b.date, b.time, b.party);
+    const { settings, party, start, holdMinutes } = await parseSlot(b.date, b.time, b.party);
+    await assertNotInMaintenance(settings, false);
     if (!rules.isUuid(b.lockToken)) throw new AppError(410, 'Hết thời gian giữ bàn. Vui lòng chọn lại bàn', 'LOCK_EXPIRED');
     const reservation = await reservationService.create({
       source: 'website',
@@ -121,30 +101,24 @@ async function createPublic(req, res, next) {
 // POST /api/reservations/lookup  { phone, code }
 async function lookup(req, res, next) {
   try {
+    await assertNotInMaintenance(await getSettings(), true);
     const b = body(req);
-    const keys = lookupKeys(req, safePhone(b.phone));
-    assertNotLocked(keys);
-    try { res.json(await reservationService.lookup(rules.normalizePhone(b.phone), normalizeCode(b.code))); }
-    catch (err) { if (isGuessFail(err)) recordFail(keys); throw err; }
+    res.json(await reservationService.lookup(rules.normalizePhone(b.phone), normalizeCode(b.code)));
   } catch (err) { next(err); }
 }
 
 // POST /api/reservations/cancel  { phone, code }
 async function cancel(req, res, next) {
   try {
+    await assertNotInMaintenance(await getSettings(), true);
     const b = body(req);
-    const keys = lookupKeys(req, safePhone(b.phone));
-    assertNotLocked(keys);
-    try { res.json(await reservationService.cancelByCustomer(rules.normalizePhone(b.phone), normalizeCode(b.code))); }
-    catch (err) { if (isGuessFail(err)) recordFail(keys); throw err; }
+    res.json(await reservationService.cancelByCustomer(rules.normalizePhone(b.phone), normalizeCode(b.code)));
   } catch (err) { next(err); }
 }
 
-function safePhone(raw) { try { return rules.normalizePhone(raw); } catch (e) { return null; } }
-
 function normalizeCode(raw) {
   const code = String(raw || '').trim().toUpperCase();
-  if (!/^GYU-\d{4}(-\d{4})?$/.test(code)) throw new AppError(400, 'Mã đặt bàn có dạng GYU-1510-0909 (4 số cuối là 4 số cuối số điện thoại của bạn)', 'INVALID_CODE');
+  if (!/^GYU-\d{4}$/.test(code)) throw new AppError(400, 'Mã đặt bàn có dạng GYU-1234', 'INVALID_CODE');
   return code;
 }
 
@@ -161,8 +135,8 @@ function staffChannel(user, requested) {
 async function staffParse(date, time, partyRaw) {
   const [settings, hours] = await Promise.all([getSettings(), getOpeningHours()]);
   const party = Number(partyRaw);
-  if (!Number.isInteger(party) || party < 1 || party > 8) {
-    throw new AppError(400, 'Số khách phải từ 1 đến 8. Nhóm đông hơn cần xử lý riêng (ghép bàn) ngoài hệ thống', 'INVALID_PARTY');
+  if (!Number.isInteger(party) || party < 1 || party > 20) {
+    throw new AppError(400, 'Số khách phải từ 1 đến 20', 'INVALID_PARTY');
   }
   const start = rules.validateSlot(date, time, settings, hours);
   return { party, start, holdMinutes: settings.hold_minutes };
@@ -211,7 +185,6 @@ async function staffCreate(req, res, next) {
       rawRequest: { name: b.name, phone: b.phone, party: b.party, date: b.date, time: b.time, tableId: b.tableId, note: b.note },
     });
     res.status(201).json(reservation);
-    if (reservation.channel === 'fanpage') reminders.sendConfirmation(reservation.bookingCode).catch(() => {});
   } catch (err) { next(err); }
 }
 
@@ -232,19 +205,6 @@ async function staffGet(req, res, next) {
   try { res.json(await staffRes.get(rules.validateId(req.params.id, 'lượt đặt'))); } catch (err) { next(err); }
 }
 
-// PATCH /api/staff/reservations/:id  { tableId?, date?, time?, party? }  sửa lượt đang chờ khách
-async function staffUpdate(req, res, next) {
-  try {
-    const b = body(req);
-    const input = {};
-    if (b.tableId !== undefined) input.tableId = rules.validateId(b.tableId);
-    if (b.date !== undefined) input.date = String(b.date);
-    if (b.time !== undefined) input.time = String(b.time);
-    if (b.party !== undefined) input.party = b.party;
-    res.json(await staffRes.modify(rules.validateId(req.params.id, 'lượt đặt'), input, req.user));
-  } catch (err) { next(err); }
-}
-
 // POST /api/staff/reservations/:id/:action  (arrive | release | no-show | cancel)
 const ACTIONS = { arrive: 'arrive', release: 'release', 'no-show': 'no_show', cancel: 'cancel' };
 async function staffAction(req, res, next) {
@@ -256,7 +216,7 @@ async function staffAction(req, res, next) {
 }
 
 module.exports = {
-  staffList, staffGet, staffAction, staffUpdate,
+  staffList, staffGet, staffAction,
   availability, tableMap, createLock, releaseLock, createPublic, lookup, cancel,
   staffTableMap, staffCreate, staffSlots,
 };

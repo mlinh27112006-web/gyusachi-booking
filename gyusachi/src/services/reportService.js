@@ -3,7 +3,6 @@ const { getOpeningHours } = require('../settings');
 const rules = require('./bookingRules');
 
 const LOCAL = "'Asia/Ho_Chi_Minh'";
-const MAX_DAYS = 92;
 
 // Mọi số liệu tính theo ngày của giờ hẹn (giờ Việt Nam), trong khoảng from..to gồm cả hai đầu.
 const RANGE_SQL = `r.start_time >= ($1::date::timestamp AT TIME ZONE ${LOCAL})
@@ -100,4 +99,4 @@ async function build(from, to) {
 
 const CHANNELS_ORDER = ['website', 'hotline', 'fanpage'];
 
-module.exports = { build, MAX_DAYS };
+module.exports = { build };

@@ -22,24 +22,18 @@
           <label class="inl">Từ <input type="date" id="r-from" value="${st.from}"></label>
           <label class="inl">đến <input type="date" id="r-to" value="${st.to}"></label>
           <button type="button" class="btn sm primary" id="r-go">Xem báo cáo</button>
-          <button type="button" class="btn sm" id="r-csv" data-kind="reservations">Tải CSV chi tiết</button>
-          <button type="button" class="btn sm" id="r-csv2" data-kind="days">Tải CSV theo ngày</button>
         </div>
         <p class="err" id="r-err" role="alert"></p>
-        <p class="muted" id="r-ok" aria-live="polite"></p>
         <div id="r-body"></div>`;
       const $ = (s) => root.querySelector(s);
       let dead = false; let reqId = 0;
 
       async function load() {
-        const my = ++reqId; $('#r-err').textContent = ''; $('#r-ok').textContent = 'Đang tải báo cáo…';
-        const go = $('#r-go'); go.disabled = true; $('#r-body').style.opacity = '.45';
+        const my = ++reqId; $('#r-err').textContent = '';
         try {
           const d = await Admin.api('GET', `/api/staff/reports?from=${st.from}&to=${st.to}`);
           if (my !== reqId || dead) return; draw(d);
-          $('#r-ok').textContent = `Đã cập nhật lúc ${new Date().toLocaleTimeString('vi-VN')}.`;
-        } catch (e) { if (!dead) { $('#r-err').textContent = errText(e); $('#r-ok').textContent = ''; $('#r-body').textContent = ''; } }
-        finally { if (!dead) { go.disabled = false; $('#r-body').style.opacity = ''; } }
+        } catch (e) { if (!dead) { $('#r-err').textContent = errText(e); $('#r-body').textContent = ''; } }
       }
 
       function draw(d) {
@@ -67,27 +61,20 @@
           </div>`;
       }
 
+      const syncPreset = (days) => root.querySelectorAll('[data-r]').forEach((x) => x.setAttribute('aria-pressed', String(Number(x.dataset.r) === days)));
+      syncPreset(30);
       root.querySelectorAll('[data-r]').forEach((b) => b.addEventListener('click', () => {
-        st.to = R.today(); st.from = R.addDays(st.to, -(Number(b.dataset.r) - 1)); $('#r-from').value = st.from; $('#r-to').value = st.to; load();
+        const days = Number(b.dataset.r);
+        st.to = R.today(); st.from = R.addDays(st.to, -(days - 1)); $('#r-from').value = st.from; $('#r-to').value = st.to;
+        syncPreset(days);
+        load();
       }));
-      $('#r-go').addEventListener('click', () => { st.from = $('#r-from').value; st.to = $('#r-to').value; if (!st.from || !st.to) { $('#r-err').textContent = 'Vui lòng chọn đủ ngày bắt đầu và kết thúc.'; return; } load(); });
-      // Tải CSV: cần gửi kèm token nên không dùng liên kết thường; lấy về dạng blob rồi bấm tải.
-      async function download(btn) {
-        $('#r-err').textContent = ''; btn.disabled = true;
-        try {
-          let token = null; try { token = localStorage.getItem('gyu_admin_token'); } catch (e) { /* bỏ qua */ }
-          const res = await fetch(`/api/staff/reports/export?kind=${btn.dataset.kind}&from=${st.from}&to=${st.to}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
-          if (!res.ok) { let m = ''; try { m = (await res.json()).error; } catch (e) { /* bỏ qua */ } throw new Error(m || `Không tải được (lỗi ${res.status}).`); }
-          const name = (/filename="?([^";]+)"?/.exec(res.headers.get('Content-Disposition') || '') || [])[1] || 'bao-cao.csv';
-          const url = URL.createObjectURL(await res.blob()); const a = document.createElement('a');
-          a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
-        } catch (e) { $('#r-err').textContent = e.message; } finally { btn.disabled = false; }
-      }
-      root.querySelectorAll('#r-csv,#r-csv2').forEach((b) => b.addEventListener('click', () => {
-        const f = $('#r-from').value; const t = $('#r-to').value;
-        if (!f || !t) { $('#r-err').textContent = 'Vui lòng chọn đủ ngày bắt đầu và kết thúc.'; return; }
-        st.from = f; st.to = t; download(b);
-      }));
+      $('#r-go').addEventListener('click', () => {
+        st.from = $('#r-from').value; st.to = $('#r-to').value;
+        if (!st.from || !st.to) { $('#r-err').textContent = 'Vui lòng chọn đủ ngày bắt đầu và kết thúc.'; return; }
+        syncPreset(0);
+        load();
+      });
       load();
       return { destroy() { dead = true; } };
     },
@@ -181,6 +168,124 @@
         ({ edit, pw: resetPw, lock })[b.dataset.a](m);
       });
       if (canEdit) $('#s-add').addEventListener('click', add);
+      load();
+      return { destroy() { dead = true; } };
+    },
+  };
+
+  // ---------- Bảo trì trang web ----------
+  Admin.screens.maintenance = {
+    title: 'Bảo trì web', permission: 'audit.view',
+    render(root) {
+      let dead = false;
+      let state = { enabled: false, title: '', message: '', eta: '', allowLookup: true };
+      root.innerHTML = `<div id="m-box"><p class="muted">Đang tải cấu hình bảo trì...</p></div>`;
+      const box = root.querySelector('#m-box');
+
+      async function load() {
+        try {
+          state = await Admin.api('GET', '/api/staff/maintenance');
+          if (dead) return;
+          Admin.syncMaintPill(state.enabled);
+          draw();
+        } catch (e) {
+          if (!dead) box.innerHTML = `<p class="err">${esc(errText(e))}</p>`;
+        }
+      }
+
+      function draw() {
+        box.innerHTML = `
+          <div class="maint-banner ${state.enabled ? 'is-on' : ''}">
+            <div>
+              <h2>${state.enabled ? 'Website khách hàng đang TẠM ĐÓNG (Chế độ bảo trì)' : 'Website khách hàng đang HOẠT ĐỘNG bình thường'}</h2>
+              <p>${state.enabled
+                ? 'Khách truy cập trang chủ, thực đơn và đặt bàn online sẽ thấy màn hình thông báo bảo trì. Nhân viên vẫn dùng trang /admin/ bình thường.'
+                : 'Khách hàng có thể xem thực đơn, tra cứu và đặt bàn trực tuyến bình thường.'}</p>
+            </div>
+            <div class="acts">
+              <a class="btn sm" href="/maintenance.html" target="_blank" rel="noopener">Xem mẫu trang bảo trì</a>
+              ${state.enabled ? '<a class="btn sm" href="/?preview=1" target="_blank" rel="noopener">Xem trước web khách</a>' : ''}
+              <button type="button" class="btn ${state.enabled ? 'primary' : 'danger'}" id="m-toggle">
+                ${state.enabled ? 'Tắt bảo trì (Mở lại web)' : 'Bật chế độ bảo trì'}
+              </button>
+            </div>
+          </div>
+
+          <section class="panel">
+            <div class="panel-head"><h2>Nội dung hiển thị khi bảo trì</h2></div>
+            <form class="maint-form" id="m-form" novalidate>
+              <div class="fld">
+                <label for="m-title">Tiêu đề thông báo</label>
+                <input id="m-title" maxlength="120" value="${esc(state.title)}">
+              </div>
+              <div class="fld">
+                <label for="m-msg">Nội dung thông báo cho khách</label>
+                <textarea id="m-msg" rows="3" maxlength="500">${esc(state.message)}</textarea>
+              </div>
+              <div class="fld">
+                <label for="m-eta">Thời gian dự kiến hoạt động lại (không bắt buộc)</label>
+                <input id="m-eta" maxlength="120" placeholder="Ví dụ: Dự kiến mở lại lúc 14:30 hôm nay" value="${esc(state.eta)}">
+              </div>
+              <label class="chk">
+                <input type="checkbox" id="m-lookup" ${state.allowLookup ? 'checked' : ''}>
+                <span>Cho phép khách đã đặt bàn vẫn vào trang Tra cứu (/lookup.html) trong lúc bảo trì</span>
+              </label>
+              <p class="err" id="m-err" role="alert"></p>
+              <div class="acts">
+                <button type="submit" class="btn primary" id="m-save">Lưu nội dung thông báo</button>
+              </div>
+            </form>
+          </section>`;
+
+        box.querySelector('#m-toggle').addEventListener('click', async () => {
+          const next = !state.enabled;
+          const ok = await Admin.confirm(
+            next ? 'Bật chế độ bảo trì trang web?' : 'Tắt chế độ bảo trì và mở lại website?',
+            next
+              ? 'Toàn bộ khách truy cập website đặt bàn sẽ được chuyển sang trang thông báo bảo trì cho đến khi bạn tắt lại.'
+              : 'Khách hàng sẽ truy cập và đặt bàn online bình thường ngay lập tức.',
+            next ? 'Bật bảo trì' : 'Mở lại website',
+            next
+          );
+          if (!ok) return;
+          try {
+            state = await Admin.api('PUT', '/api/staff/maintenance', {
+              enabled: next,
+              title: box.querySelector('#m-title').value.trim(),
+              message: box.querySelector('#m-msg').value.trim(),
+              eta: box.querySelector('#m-eta').value.trim(),
+              allowLookup: box.querySelector('#m-lookup').checked,
+            });
+            Admin.syncMaintPill(state.enabled);
+            Admin.toast(state.enabled ? 'Đã bật chế độ bảo trì website' : 'Đã tắt bảo trì, website hoạt động lại', true);
+            draw();
+          } catch (e) {
+            box.querySelector('#m-err').textContent = errText(e);
+          }
+        });
+
+        box.querySelector('#m-form').addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const err = box.querySelector('#m-err'); err.textContent = '';
+          const btn = box.querySelector('#m-save'); btn.disabled = true;
+          try {
+            state = await Admin.api('PUT', '/api/staff/maintenance', {
+              enabled: state.enabled,
+              title: box.querySelector('#m-title').value.trim(),
+              message: box.querySelector('#m-msg').value.trim(),
+              eta: box.querySelector('#m-eta').value.trim(),
+              allowLookup: box.querySelector('#m-lookup').checked,
+            });
+            Admin.toast('Đã lưu nội dung thông báo bảo trì', true);
+            draw();
+          } catch (e) {
+            err.textContent = errText(e);
+          } finally {
+            btn.disabled = false;
+          }
+        });
+      }
+
       load();
       return { destroy() { dead = true; } };
     },

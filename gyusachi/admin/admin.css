@@ -35,7 +35,7 @@ small { display: block; color: var(--muted); font-size: 12.5px; }
 .btn.danger-ghost:hover:not(:disabled) { background: #fcecec; }
 .btn.block { width: 100%; min-height: 46px; }
 .link { background: none; border: 0; padding: 4px 0; color: var(--side-ink); text-decoration: underline; cursor: pointer; font-size: 13.5px; }
-.icon-btn { background: none; border: 1px solid var(--line); border-radius: 8px; width: 42px; height: 42px; font-size: 20px; cursor: pointer; flex: none; }
+.icon-btn { background: none; border: 1px solid var(--line); border-radius: 8px; width: 42px; height: 42px; font-size: 20px; cursor: pointer; }
 
 /* ---- Form ---- */
 .fld { margin-bottom: 14px; }
@@ -219,48 +219,33 @@ a.btn { text-decoration: none; color: inherit; }
 .fb-status.on { background: #e4f4ea; color: #14522f; border-color: #b4dcc6; }
 .fb-status:empty { display: none; }
 
-/* Nút đăng xuất nhanh trên thanh tiêu đề (chỉ hiện trên điện thoại) */
-.bar-logout {
-  display: none;
-  flex: none;
-  white-space: nowrap;
-  margin-left: auto;
-  color: #a40e14;
-  border-color: #e3b5b7;
-}
 
-/* Sửa lỗi thanh công cụ điện thoại che mất nút Đăng xuất ở đáy menu và trên thanh tiêu đề */
-@media (max-width: 860px) {
-  .bar h1 {
-    flex: 1;
-    min-width: 0;
-    font-size: 17px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .bar-logout {
-    display: inline-flex;
-  }
-  .side {
-    height: 100dvh;
-  }
-  .side-user {
-    flex: none;
-    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
-    background: var(--side);
-  }
-  .side-actions {
-    gap: 10px;
-    margin-top: 10px;
-  }
-  .side-actions .link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 36px;
-    padding: 4px 12px;
-    border-radius: 6px;
-    background: rgba(255, 255, 255, 0.1);
-    text-decoration: none;
-  }
-}
+/* ---- Timeline bàn ---- */
+.tl-legend .sw.done { background: #6b7683; }
+.tl-legend .sw.noshow { background: #c85a12; }
+.tl-legend .sw.cancel { background: #9aa2ad; }
+.tl-now-sw { width: 14px; height: 3px; background: #d62828; display: inline-block; flex: none; }
+.tl-grid-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 18px; align-items: start; margin-top: 12px; }
+.tl-board-panel { margin-top: 0; padding: 14px; }
+.tl-scroll { overflow-x: auto; }
+.tl-canvas { min-width: 780px; }
+.tl-header-row { display: flex; align-items: stretch; border-bottom: 1px solid var(--line); padding-bottom: 6px; margin-bottom: 6px; }
+.tl-label { width: 84px; flex: none; display: flex; flex-direction: column; justify-content: center; padding-right: 8px; }
+.tl-label strong { font-size: 14px; line-height: 1.2; }
+.tl-label small { font-size: 12px; color: var(--muted); }
+.tl-corner { font-size: 13px; font-weight: 700; color: var(--muted); }
+.tl-axis { position: relative; flex: 1; height: 22px; }
+.tl-tick { position: absolute; transform: translateX(-50%); font-size: 12px; color: var(--muted); white-space: nowrap; }
+.tl-body { display: grid; gap: 6px; }
+.tl-row { display: flex; align-items: center; min-height: 36px; }
+.tl-track { position: relative; flex: 1; height: 34px; background: #f8f9fb; border: 1px solid #e5e8ec; border-radius: 6px; }
+.tl-bar { position: absolute; top: 4px; height: 26px; border: 0; border-radius: 5px; padding: 0 7px; font: inherit; font-size: 12px; font-weight: 600; color: #fff; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; text-align: left; }
+.tl-bar.wait { background: #c98a1b; }
+.tl-bar.seated { background: #1f7a4d; }
+.tl-bar.done { background: #6b7683; }
+.tl-bar.noshow { background: #c85a12; }
+.tl-bar.cancel { background: #9aa2ad; text-decoration: line-through; opacity: 0.85; }
+.tl-bar.sel { outline: 2.5px solid #16181d; outline-offset: 1px; z-index: 3; }
+.tl-now-line { position: absolute; top: -4px; bottom: -4px; width: 2px; background: #d62828; z-index: 4; pointer-events: none; }
+.tl-side { margin-top: 0; }
+@media (max-width: 960px) { .tl-grid-wrap { grid-template-columns: 1fr; } }

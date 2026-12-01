@@ -101,6 +101,7 @@
     render(root) {
       const st = { date: today(), status: '', channel: '', q: '' };
       root.innerHTML = `
+        <p class="hint" style="margin:0 0 10px">Màn hình điều phối theo ngày (quá khứ, hôm nay và các ngày đặt trước): lọc theo trạng thái/kênh/từ khóa, bấm <strong>Khách đã đến</strong> / <strong>Khách đã về</strong> / <strong>Không đến</strong> / <strong>Hủy</strong> để cập nhật tình trạng bàn và nhả bàn sớm cho khách khác.</p>
         <div class="toolbar">
           <div class="date-nav">
             <button type="button" class="btn sm" id="d-prev" aria-label="Ngày trước">&lsaquo;</button>

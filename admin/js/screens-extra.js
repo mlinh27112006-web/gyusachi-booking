@@ -45,7 +45,9 @@
         try { const r = await Admin.api('GET', '/api/staff/facebook/conversations'); if (dead) return; st.convs = r.conversations; drawConvs(); } catch (e) { if (!dead) Admin.toast(errText(e)); }
       }
       function drawConvs() {
-        const ul = $('#conv'); ul.textContent = '';
+        const ul = $('#conv');
+        const prevScroll = ul.scrollTop;
+        ul.textContent = '';
         if (!st.convs.length) { ul.innerHTML = '<li class="muted">Chưa có tin nhắn nào.</li>'; return; }
         for (const c of st.convs) {
           const li = document.createElement('li'); const b = document.createElement('button'); b.type = 'button';
@@ -54,6 +56,7 @@
           b.addEventListener('click', () => { st.sel = c.senderId; drawConvs(); loadMsgs(); });
           li.appendChild(b); ul.appendChild(li);
         }
+        ul.scrollTop = prevScroll;
       }
       async function loadMsgs() {
         if (!st.sel) return;
@@ -127,7 +130,7 @@
         st.tab = b.dataset.tab; root.querySelectorAll('[data-tab]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
         $('#tab-chat').hidden = st.tab !== 'chat'; $('#tab-rules').hidden = st.tab !== 'rules'; if (st.tab === 'rules') loadRules();
       }));
-      loadConvs(); timer = setInterval(() => { if (!document.hidden && st.tab === 'chat') { loadConvs(); if (st.sel && $('#rp-text') && !$('#rp-text').value) loadMsgs(); } }, 10000);
+      loadConvs(); timer = setInterval(() => { if (!document.hidden && st.tab === 'chat') { loadConvs(); if (st.sel && !$('#rp-text').value) loadMsgs(); } }, 10000);
       return { destroy() { dead = true; clearInterval(timer); } };
     },
   };
@@ -135,13 +138,12 @@
   // ---------- Nhật ký ----------
   const ACTION_TEXT = {
     'reservation.create': 'Tạo đặt bàn', 'reservation.arrive': 'Khách đã đến', 'reservation.release': 'Khách đã về', 'reservation.no_show': 'Khách không đến',
-    'reservation.cancel': 'Hủy đặt bàn', 'reservation.update': 'Sửa lượt đặt', 'reservation.status': 'Đổi trạng thái', 'staff.create': 'Tạo nhân viên', 'staff.update': 'Sửa nhân viên',
+    'reservation.cancel': 'Hủy đặt bàn', 'reservation.status': 'Đổi trạng thái', 'staff.create': 'Tạo nhân viên', 'staff.update': 'Sửa nhân viên',
     'staff.reset_password': 'Đặt lại mật khẩu', 'staff.change_password': 'Đổi mật khẩu', 'facebook.reply': 'Trả lời Facebook',
     'facebook.rule_create': 'Thêm kịch bản', 'facebook.rule_update': 'Sửa kịch bản', 'facebook.rule_delete': 'Xóa kịch bản',
-    'waitlist.contacted': 'Đã gọi khách chờ', 'waitlist.cancel': 'Bỏ khách khỏi danh sách chờ',
-    'table.update': 'Tạm ngưng hoặc mở lại bàn', 'closure.create': 'Thêm lịch đóng cửa', 'closure.delete': 'Xóa lịch đóng cửa',
+    'system.maintenance_on': 'Bật bảo trì web', 'system.maintenance_off': 'Tắt bảo trì web', 'system.maintenance_update': 'Sửa thông báo bảo trì',
   };
-  const GROUPS = [['', 'Mọi thao tác'], ['reservation', 'Đặt bàn'], ['staff', 'Nhân viên'], ['waitlist', 'Danh sách chờ'], ['table', 'Bàn'], ['closure', 'Đóng cửa'], ['facebook', 'Facebook']];
+  const GROUPS = [['', 'Mọi thao tác'], ['reservation', 'Đặt bàn'], ['staff', 'Nhân viên'], ['facebook', 'Facebook']];
   const PAGE = 50;
 
   function detailText(d) {

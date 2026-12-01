@@ -32,8 +32,8 @@ function validateFullName(raw) {
 // owner: không ai sửa được qua API. admin: chỉ người có quyền staff.create_admin (owner).
 function assertCanManageRole(actor, roleCode) {
   if (roleCode === 'owner') throw new AppError(403, 'Không thể thay đổi tài khoản chủ nhà hàng (owner)', 'FORBIDDEN');
-  if (roleCode === 'admin' && !actor.permissions.includes('staff.create_admin')) {
-    throw new AppError(403, 'Chỉ chủ nhà hàng mới được quản lý tài khoản quản trị viên', 'FORBIDDEN');
+  if (roleCode === 'admin' && !actor.permissions.includes('staff.create') && !actor.permissions.includes('staff.create_admin')) {
+    throw new AppError(403, 'Bạn không có quyền quản lý tài khoản quản trị viên', 'FORBIDDEN');
   }
 }
 
@@ -73,7 +73,8 @@ async function listMembers() {
 // Chỉ trả vai trò mà người thao tác được phép gán.
 async function listRoles(actor) {
   const { rows } = await db.query('SELECT code, name FROM roles ORDER BY id');
-  return rows.filter((r) => r.code !== 'owner' && (r.code !== 'admin' || actor.permissions.includes('staff.create_admin')));
+  const canAdmin = actor.permissions.includes('staff.create') || actor.permissions.includes('staff.create_admin');
+  return rows.filter((r) => r.code !== 'owner' && (r.code !== 'admin' || canAdmin));
 }
 
 // ---- Tạo tài khoản ----

@@ -10,14 +10,19 @@ INSERT INTO settings (key, value, description) VALUES
  ('restaurant_name',            'Gyu Sachi Yakiniku',          'Tên nhà hàng'),
  ('restaurant_address',         '44 Trần Văn Trứ, Đà Nẵng',    'Địa chỉ cơ sở'),
  ('hotline',                    '0934971972',                  'Số hotline'),
- ('hold_minutes',               '135',                         'Thời gian giữ bàn mỗi lượt đặt (phút): 120 phút dùng bữa + 15 phút dọn bàn'),
- ('slot_step_minutes',          '15',                          'Bước chọn giờ (phút)'),
+ ('hold_minutes',               '120',                         'Thời gian giữ bàn mỗi lượt đặt (phút)'),
+ ('slot_step_minutes',          '30',                          'Bước chọn giờ (phút)'),
  ('last_seating_before_close',  '60',                          'Nhận khách muộn nhất trước giờ đóng ca (phút)'),
  ('booking_window_days',        '7',                           'Cho đặt trước tối đa bao nhiêu ngày'),
  ('max_online_party_size',      '8',                           'Số khách tối đa khi đặt trên website'),
  ('soft_lock_ttl_seconds',      '300',                         'Thời gian giữ bàn tạm khi khách đang điền form (giây)'),
  ('cleanup_minutes',            '15',                          'Thời gian dọn bàn sau khi khách về, rồi mới mở cho khách mới (phút)'),
- ('arrive_early_minutes',       '60',                          'Cho bấm "khách đã đến" sớm nhất trước giờ hẹn bao nhiêu phút');
+ ('arrive_early_minutes',       '60',                          'Cho bấm "khách đã đến" sớm nhất trước giờ hẹn bao nhiêu phút'),
+ ('maintenance_mode',           'false',                       'Bật/tắt chế độ bảo trì trang khách (true/false)'),
+ ('maintenance_title',          'Hệ thống đang bảo trì nâng cấp', 'Tiêu đề thông báo bảo trì'),
+ ('maintenance_message',        'Gyu Sachi đang nâng cấp hệ thống đặt bàn trực tuyến để phục vụ quý khách tốt hơn. Quý khách vui lòng quay lại sau ít phút hoặc gọi trực tiếp hotline để đặt bàn nhanh nhất.', 'Nội dung thông báo bảo trì'),
+ ('maintenance_eta',            '',                            'Thời gian dự kiến hoàn tất bảo trì'),
+ ('maintenance_allow_lookup',   'true',                        'Cho phép khách tra cứu đặt bàn khi đang bảo trì');
 
 -- Giờ mở cửa: ISO 1 = thứ 2 ... 7 = chủ nhật
 INSERT INTO opening_hours (day_of_week, open_time, close_time)

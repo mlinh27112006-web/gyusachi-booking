@@ -64,6 +64,7 @@
 @media (max-width:760px){
   .book{display:none}.single{display:block}
   .turn{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:42px;font-size:24px;background:rgba(20,9,10,.85)}
+  .turn:hover:not(:disabled),.turn:active:not(:disabled){transform:translateY(-50%)}
   .turn.prev{left:2px}.turn.next{right:2px}
   .chap-tabs{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;padding-bottom:4px}
   .chap-tabs button{white-space:nowrap}

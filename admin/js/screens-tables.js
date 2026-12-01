@@ -73,10 +73,10 @@
           <section class="panel"><div class="panel-head"><h2>1. Ngày, giờ và số khách</h2></div>
             <div class="form-row">${dateNavHtml(st.date)}
               <label>Giờ <select id="f-time"></select></label>
-              <label>Số khách <input type="number" id="f-party" min="1" max="8" value="${st.party}" inputmode="numeric"></label>
+              <label>Số khách <input type="number" id="f-party" min="1" max="20" value="${st.party}" inputmode="numeric"></label>
               ${needChannel ? `<label>Kênh <select id="f-ch"><option value="hotline">Hotline</option><option value="fanpage">Fanpage</option></select></label>` : ''}
             </div>
-            <p class="hint">Mỗi lượt giữ một bàn trong 2 giờ 15 phút nên số khách tối đa bằng bàn lớn nhất (8 chỗ).</p>
+            <p class="hint">Mỗi lượt giữ một bàn trong 120 phút nên số khách tối đa bằng bàn lớn nhất (8 chỗ).</p>
           </section>
           <section class="panel"><div class="panel-head"><h2>2. Chọn bàn</h2><span id="pick-sum" class="muted"></span></div>
             <div class="floor-tabs" id="tabs"></div>
@@ -123,10 +123,10 @@
 
       function draw() {
         const plan = $('#plan');
-        const partyOk = Number.isInteger(st.party) && st.party >= 1 && st.party <= 8;
+        const partyOk = Number.isInteger(st.party) && st.party >= 1 && st.party <= 20;
         if (!st.time || !partyOk || st.tables.length === 0) {
           plan.textContent = ''; const d = document.createElement('div'); d.className = 'aplan-empty';
-          d.textContent = !st.time ? 'Chưa có giờ nhận khách trong ngày này.' : !partyOk ? 'Nhập số khách từ 1 đến 8.' : 'Đang tải sơ đồ...'; plan.appendChild(d);
+          d.textContent = !st.time ? 'Chưa có giờ nhận khách trong ngày này.' : !partyOk ? 'Nhập số khách từ 1 đến 20.' : 'Đang tải sơ đồ...'; plan.appendChild(d);
           floorTabs($('#tabs'), [], st.floor, null, (f) => { st.floor = f; draw(); }); $('#pick-sum').textContent = ''; return;
         }
         floorTabs($('#tabs'), st.tables, st.floor, (list) => `${list.filter((x) => x.selectable).length} bàn trống`, (f) => { st.floor = f; draw(); });
@@ -141,7 +141,7 @@
       bindDateNav(root, () => st.date, (d) => { st.date = d; $('#d-input').value = d; st.tableId = null; loadAll(true); });
       $('#f-time').addEventListener('change', (e) => { st.time = e.target.value; st.tableId = null; loadMap(); });
       let pt = null;
-      $('#f-party').addEventListener('input', (e) => { st.party = Number(e.target.value); clearTimeout(pt); pt = setTimeout(() => { if (Number.isInteger(st.party) && st.party >= 1 && st.party <= 8) loadMap(); else draw(); }, 350); });
+      $('#f-party').addEventListener('input', (e) => { st.party = Number(e.target.value); clearTimeout(pt); pt = setTimeout(() => { if (Number.isInteger(st.party) && st.party >= 1 && st.party <= 20) loadMap(); else draw(); }, 350); });
       if (needChannel) $('#f-ch').addEventListener('change', syncFb);
       if (pre && pre.fbSenderId) { if (needChannel) $('#f-ch').value = 'fanpage'; $('#f-fb').value = pre.fbSenderId; }
       syncFb();
@@ -175,12 +175,9 @@
         done.querySelector('#again').addEventListener('click', () => { Admin.prefill = null; Admin.go('create', true); });
       }
 
-      if (pre && pre.name) $('#f-name').value = pre.name;
-      if (pre && pre.phone) $('#f-phone').value = pre.phone;
       loadAll(true);
-      poll = setInterval(() => { if (!document.hidden && !st.busy && !$('#f').hidden) loadMap(); }, 30000);
-      const off = window.GSLive ? GSLive.on(() => { if (!st.busy && !$('#f').hidden) loadMap(); }) : () => {};
-      return { destroy() { dead = true; off(); clearInterval(poll); clearTimeout(pt); } };
+      poll = setInterval(() => { if (!document.hidden && !st.busy && !$('#f').hidden) loadMap(); }, 10000);
+      return { destroy() { dead = true; clearInterval(poll); clearTimeout(pt); } };
     },
   };
 
@@ -196,7 +193,7 @@
         <p class="sum" id="sum" aria-live="polite"></p>
         <div class="tables-layout">
           <section class="panel"><div class="floor-tabs" id="tabs"></div><div class="aplan" id="plan" role="group" aria-label="Sơ đồ bàn"></div>
-            <ul class="legend"><li><i class="sw free"></i>Trống</li><li><i class="sw wait"></i>Đã đặt, chờ khách</li><li><i class="sw seated"></i>Đang dùng bàn</li><li><i class="sw taken"></i>Khách đang giữ bàn trên website</li></ul></section>
+            <ul class="legend"><li><i class="sw free"></i>Trống</li><li><i class="sw wait"></i>Đã đặt, chờ khách</li><li><i class="sw seated"></i>Đang dùng bàn</li><li><i class="sw cleaning"></i>Đang dọn bàn</li><li><i class="sw taken"></i>Khách đang giữ bàn trên website</li></ul></section>
           <section class="panel side-detail" id="detail" aria-live="polite"><p class="muted">Bấm vào một bàn để xem chi tiết.</p></section>
         </div>`;
       const $ = (s) => root.querySelector(s);
@@ -212,7 +209,9 @@
         if (tb.selectable) return 'free';
         const o = occupant(tb);
         if (!o) return 'taken';
-        return o.arrivedAt && o.status === 'confirmed' ? 'seated' : o.status === 'completed' ? 'taken' : 'wait';
+        if (o.arrivedAt && o.status === 'confirmed') return 'seated';
+        if (o.status === 'completed') return 'cleaning';
+        return 'wait';
       };
 
       async function load(full) {
@@ -237,7 +236,7 @@
         $('#sum').textContent = `${R.fmtDate(st.date)} lúc ${st.time}: ${free}/${n} bàn còn trống.`;
         floorTabs($('#tabs'), st.tables, st.floor, (list) => `${list.filter((x) => x.selectable).length} trống`, (f) => { st.floor = f; draw(); });
         drawPlan(plan, st.tables, st.floor, (tb) => (st.sel === tb.id ? `${stateOf(tb)} sel` : stateOf(tb)),
-          (s) => ({ free: 'trống', wait: 'đã đặt, chờ khách', seated: 'đang dùng bàn', taken: 'đang bị giữ' }[s.split(' ')[0]] || ''),
+          (s) => ({ free: 'trống', wait: 'đã đặt, chờ khách', seated: 'đang dùng bàn', cleaning: 'đang dọn bàn', taken: 'đang bị giữ' }[s.split(' ')[0]] || ''),
           (tb) => { st.sel = tb.id; draw(); });
         drawDetail();
       }
@@ -247,13 +246,19 @@
         if (!tb) { box.innerHTML = '<p class="muted">Bấm vào một bàn để xem chi tiết.</p>'; return; }
         const head = `<h2>Bàn ${esc(tb.code.toUpperCase())}</h2><p class="muted">Tầng ${tb.floor} · ${tb.capacity} chỗ${tb.isVip ? ' · phòng VIP' : ''}</p>`;
         if (tb.selectable) {
-          box.innerHTML = `${head}<p>Còn trống lúc ${esc(st.time)} (giữ 2 giờ 15 phút).</p>${Admin.can('reservation.create') ? '<button type="button" class="btn primary" id="book-here">Đặt bàn này</button>' : ''}`;
+          box.innerHTML = `${head}<p>Còn trống lúc ${esc(st.time)} (giữ 120 phút).</p>${Admin.can('reservation.create') ? '<button type="button" class="btn primary" id="book-here">Đặt bàn này</button>' : ''}`;
           const b = box.querySelector('#book-here');
-          if (b) b.addEventListener('click', () => { Admin.prefill = { date: st.date, time: st.time, party: Math.min(tb.capacity, 8), tableId: tb.id }; Admin.go('create'); });
+          if (b) b.addEventListener('click', () => { Admin.prefill = { date: st.date, time: st.time, party: Math.min(tb.capacity, 20), tableId: tb.id }; Admin.go('create'); });
           return;
         }
         const o = occupant(tb);
         if (!o) { box.innerHTML = `${head}<p>Bàn đang được một khách giữ trên website (tối đa 5 phút khi đang điền thông tin).</p>`; return; }
+        if (o.status === 'completed') {
+          box.innerHTML = `${head}<div class="occ"><span class="badge done">Đang dọn bàn</span>
+            <p>Khách <strong>${esc(o.customerName)}</strong> đã ra về lúc ${esc((o.releasedAt || '').slice(11))}.</p>
+            <p class="muted">Bàn đang trong thời gian vệ sinh, sẵn sàng đón lượt tiếp theo từ <strong>${esc(o.end.slice(11))}</strong>.</p></div>`;
+          return;
+        }
         const s = R.statusOf(o);
         box.innerHTML = `${head}<div class="occ"><span class="badge ${s.c}">${s.t}</span>
           <p><strong>${esc(o.customerName)}</strong><br>${esc(o.customerPhone)}${o.noShowCount > 0 ? ` <span class="ns">không đến ${o.noShowCount} lần</span>` : ''}</p>
@@ -267,9 +272,8 @@
       bindDateNav(root, () => st.date, (d) => { st.date = d; st.sel = null; $('#d-input').value = d; load(true); });
       $('#f-time').addEventListener('change', (e) => { st.time = e.target.value; load(false); });
       $('#reload').addEventListener('click', () => load(true));
-      load(true); timer = setInterval(() => { if (!document.hidden) load(false); }, 45000);
-      const off = window.GSLive ? GSLive.on(() => load(false)) : () => {};
-      return { destroy() { dead = true; off(); clearInterval(timer); } };
+      load(true); timer = setInterval(() => { if (!document.hidden) load(false); }, 15000);
+      return { destroy() { dead = true; clearInterval(timer); } };
     },
   };
 })();

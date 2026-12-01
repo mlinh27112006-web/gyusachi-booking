@@ -15,12 +15,15 @@
   Admin.screens.reports = {
     title: 'Báo cáo', permission: 'report.view',
     render(root) {
-      const st = { from: R.addDays(R.today(), -29), to: R.today() };
+      const maxDate = R.today();
+      const defaultTo = R.addDays(maxDate, -1);
+      const st = { from: R.addDays(defaultTo, -29), to: defaultTo };
       root.innerHTML = `
+        <p class="hint" style="margin:0 0 10px">Chọn khoảng <strong>Từ ngày</strong> – <strong>Đến ngày</strong> (không giới hạn số ngày, ngày kết thúc không vượt quá hôm nay <strong>${esc(R.fmtDate(maxDate))}</strong>) để xem tổng hợp lượt đặt, kênh, giờ cao điểm và mức dùng bàn.</p>
         <div class="toolbar">
-          <button type="button" class="btn sm" data-r="7">7 ngày</button><button type="button" class="btn sm" data-r="30">30 ngày</button><button type="button" class="btn sm" data-r="90">90 ngày</button>
-          <label class="inl">Từ <input type="date" id="r-from" value="${st.from}"></label>
-          <label class="inl">đến <input type="date" id="r-to" value="${st.to}"></label>
+          <button type="button" class="btn sm" data-r="7">7 ngày</button><button type="button" class="btn sm" data-r="30">30 ngày</button><button type="button" class="btn sm" data-r="90">90 ngày</button><button type="button" class="btn sm" data-r="365">1 năm</button>
+          <label class="inl">Từ <input type="date" id="r-from" value="${st.from}" max="${maxDate}"></label>
+          <label class="inl">đến <input type="date" id="r-to" value="${st.to}" max="${maxDate}"></label>
           <button type="button" class="btn sm primary" id="r-go">Xem báo cáo</button>
         </div>
         <p class="err" id="r-err" role="alert"></p>
@@ -64,7 +67,15 @@
       root.querySelectorAll('[data-r]').forEach((b) => b.addEventListener('click', () => {
         st.to = R.today(); st.from = R.addDays(st.to, -(Number(b.dataset.r) - 1)); $('#r-from').value = st.from; $('#r-to').value = st.to; load();
       }));
-      $('#r-go').addEventListener('click', () => { st.from = $('#r-from').value; st.to = $('#r-to').value; if (!st.from || !st.to) { $('#r-err').textContent = 'Vui lòng chọn đủ ngày bắt đầu và kết thúc.'; return; } load(); });
+      $('#r-go').addEventListener('click', () => {
+        const nowDay = R.today();
+        st.from = $('#r-from').value;
+        st.to = $('#r-to').value;
+        if (!st.from || !st.to) { $('#r-err').textContent = 'Vui lòng chọn đủ ngày bắt đầu và kết thúc.'; return; }
+        if (st.to > nowDay) { st.to = nowDay; $('#r-to').value = nowDay; }
+        if (st.from > st.to) { $('#r-err').textContent = 'Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.'; return; }
+        load();
+      });
       load();
       return { destroy() { dead = true; } };
     },

@@ -276,3 +276,11 @@ header.top .lang { margin-left: 14px; }
 .gc-form input:focus { outline: 2px solid var(--gold); }
 .gc-form button { width: 44px; border: 0; border-radius: 50%; cursor: pointer; color: #fff6e2; background: radial-gradient(circle at 35% 25%, #e0343c, #a40f17 70%); box-shadow: 0 3px 0 #5e070c; }
 @media (max-width: 520px) { #gchat { right: 12px; bottom: 84px; } .gc-fab span { display: none; } .gc-fab { padding: 0 16px; } }
+
+/* Tránh nút gọi & chatbot che đồng hồ giữ bàn ở đáy màn hình */
+body.has-hold #callfab { bottom: 88px; }
+body.has-hold #gchat { bottom: 158px; }
+@media (max-width: 520px) {
+  body.has-hold #callfab { bottom: 84px; }
+  body.has-hold #gchat { bottom: 150px; }
+}

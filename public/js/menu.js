@@ -3,7 +3,6 @@
   // Mỗi quyển được xếp theo thứ tự bữa ăn: khai vị, món chính, sushi, lẩu cơm mì, món phụ.
   const P = (n) => `p${n}.jpg`;
   const C = {
-    special: { jp: '特別', vi: 'Special menu', en: 'Special menu' },
     ap: { jp: '前菜', vi: 'Khai vị & salad', en: 'Starters & salad' },
     main: { jp: '焼肉', vi: 'Món chính', en: 'Mains' },
     sushi: { jp: '寿司', vi: 'Sushi & sashimi', en: 'Sushi & sashimi' },
@@ -14,22 +13,22 @@
     alc: { jp: '酒', vi: 'Buffet rượu & bia', en: 'Wine & beer buffet' },
     carte: { jp: '飲', vi: 'Đồ uống gọi lẻ', en: 'Drinks à la carte' },
     coca: { jp: 'コーラ', vi: 'Buffet Coca trưa', en: 'Lunch Coca buffet' },
-    cap: { jp: '前菜', vi: 'Khai vị & salad', en: 'Starters & salad' },
+    cap: { jp: '前菜', vi: 'Khai vị, salad & soup', en: 'Starters, salad & soup' },
     cmain: { jp: '焼肉', vi: 'Thịt nướng & hải sản', en: 'Grilled meat & seafood' },
     csushi: { jp: '寿司', vi: 'Sushi & sashimi', en: 'Sushi & sashimi' },
-    chot: { jp: '鍋', vi: 'Lẩu, mì, soup, pizza & cơm', en: 'Hot pot, noodles, soup, pizza & rice' },
-    cside: { jp: '副菜', vi: 'Món ăn thêm & topping', en: 'Extra dishes & toppings' },
+    chot: { jp: '鍋', vi: 'Lẩu, mì & cơm', en: 'Hot pot, noodles & rice' },
+    cside: { jp: '副菜', vi: 'Món ăn thêm', en: 'Extra dishes' },
     ccombo: { jp: 'コンボ', vi: 'Combo', en: 'Combos' },
   };
   const buffet = (cover, list, promo) => ({ cover, rules: true, promo: !!promo, parts: list });
   const BOOKS = {
-    '219K': { label: { vi: 'Trưa 219K', en: 'Lunch 219K' }, cover: { img: 'cv-219.jpg' }, rules: true, parts: [['lunch', [{ wide: 'lunch219-1.jpg' }, { wide: 'lunch219-2.jpg' }]]] },
+    '199K': { label: { vi: 'Trưa 199K', en: 'Lunch 199K' }, cover: { img: 'cv-199.jpg' }, rules: true, parts: [['lunch', [{ wide: 'lunch199.jpg' }]]] },
     '269K': buffet({ img: 'cv-269-299.jpg' }, [['ap', [P(14)]], ['main', [P(4), P(10)]], ['sushi', [P(7)]], ['hot', [P(11)]], ['side', [P(8), P(2)]]]),
     '299K': buffet({ img: 'cv-269-299.jpg' }, [['ap', [P(15)]], ['main', [P(6), P(5)]], ['sushi', [P(13)]], ['hot', [P(12), P(16)]], ['side', [P(9), P(2)]]]),
-    '349K': buffet({ img: 'cv-349-389.jpg' }, [['special', ['special-1.jpg', 'special-2.jpg']], ['ap', [P(31)]], ['main', [P(32), P(36)]], ['sushi', [P(23), P(25)]], ['hot', [P(18), P(19)]], ['side', [P(20), P(2)]]], true),
-    '389K': buffet({ img: 'cv-349-389.jpg' }, [['special', ['special-1.jpg', 'special-2.jpg']], ['ap', [P(35), P(34)]], ['main', [P(27)]], ['sushi', [P(26), P(24), P(30)]], ['hot', [P(29), P(33)]], ['side', [P(28), P(2)]]], true),
-    '469K': buffet({ img: 'cv-469.jpg' }, [['special', ['special-1.jpg', 'special-2.jpg']], ['ap', [P(44), P(47)]], ['main', [P(37), P(43), P(41), P(45), P(48)]], ['sushi', [P(38), P(40), P(49)]], ['hot', [P(46), P(39)]], ['side', [P(50), P(2)]]], true),
-    carte: { label: { vi: 'Menu lẻ', en: 'À la carte' }, cover: { img: 'cv-carte.jpg' }, rules: false, parts: [['cap', ['la-starter.jpg', 'la-salad.jpg']], ['cmain', ['la-sets.jpg', 'la-beef.jpg', 'la-meat2.jpg', 'la-meat1.jpg']], ['csushi', ['la-sushi.jpg', 'la-nigiri.jpg', 'la-sashimi.jpg']], ['chot', ['la-hotpot.jpg', 'la-noodle.jpg', 'la-rice.jpg']], ['cside', ['la-extra.jpg', 'la-topping.jpg']], ['ccombo', ['cb-couple.jpg', 'cb-premium.jpg']]] },
+    '349K': buffet({ img: 'cv-349-389.jpg' }, [['ap', [P(31)]], ['main', [P(32), P(36)]], ['sushi', [P(23), P(25)]], ['hot', [P(18), P(19)]], ['side', [P(20), P(2)]]], true),
+    '389K': buffet({ img: 'cv-349-389.jpg' }, [['ap', [P(35), P(34)]], ['main', [P(27)]], ['sushi', [P(26), P(24), P(30)]], ['hot', [P(29), P(33)]], ['side', [P(28), P(2)]]], true),
+    '469K': buffet({ img: 'cv-469.jpg' }, [['ap', [P(44), P(47)]], ['main', [P(37), P(43), P(41), P(45), P(48)]], ['sushi', [P(38), P(40), P(49)]], ['hot', [P(46), P(39)]], ['side', [P(50), P(2)]]], true),
+    carte: { label: { vi: 'Menu lẻ', en: 'À la carte' }, cover: { img: 'cv-carte.jpg' }, rules: false, parts: [['cap', ['la-starter.jpg', 'la-soup.jpg']], ['cmain', ['la-sets.jpg', 'la-beef.jpg', 'la-meat2.jpg', 'la-meat1.jpg']], ['csushi', ['la-sushi.jpg', 'la-sashimi.jpg']], ['chot', ['la-hotpot.jpg', 'la-noodle.jpg', 'la-rice.jpg']], ['cside', ['la-extra.jpg']], ['ccombo', ['cb-couple.jpg', 'cb-premium.jpg']]] },
     drinks: { label: { vi: 'Đồ uống', en: 'Drinks' }, cover: { img: 'cv-drinks.jpg' }, rules: false, parts: [['coca', [{ info: 'coca' }]], ['soft', ['bf-soft69.jpg']], ['alc', ['bf-alc139.jpg']], ['carte', ['dr-soda.jpg', 'dr-sake.jpg']]] },
   };
   const TXT = {
@@ -38,14 +37,14 @@
       note: 'Giá buffet mỗi khách, chưa gồm VAT. Hình ảnh món ăn chỉ mang tính minh hoạ. Bấm vào trang để phóng to.',
       cta: 'Đặt bàn ngay', page: 'Trang', of: 'trên', prev: 'Trang trước', next: 'Trang sau', hint: 'Dùng phím ← → hoặc vuốt để lật trang',
       perGuest: '/ KHÁCH', city: 'ĐÀ NẴNG', menu: 'THỰC ĐƠN BUFFET',
-      promo: 'Ưu đãi: đi 4 tính 3, buffet từ 349K trở lên, cả ngày thứ 2 đến thứ 5, thứ 6, 7, CN từ sáng đến 16:00 (trừ ngày lễ).', pT: 'Ưu đãi nhóm', pBig: 'ĐI 4 TÍNH 3', pS1: 'Áp dụng cho buffet từ 349K trở lên', pS2: 'Nhóm 4 khách chỉ tính tiền 3 khách. Áp dụng cả ngày thứ Hai đến thứ Năm; thứ Sáu, thứ Bảy, Chủ nhật chỉ áp dụng từ sáng đến 16:00. Không áp dụng ngày lễ.', pS3: 'Chi tiết vui lòng gọi 0934 971 972', cL: 'vi', cT: 'Buffet Coca', cT2: 'trưa', cS: 'Chỉ ca trưa', cEb: 'Đồ uống', cTag: 'Mát lạnh cùng bữa nướng', cHr: 'Ca trưa', cHot: 'Hotline', 
+      promo: 'Ưu đãi: đi 4 tính 3, áp dụng cho buffet từ 349K trở lên.', pT: 'Ưu đãi nhóm', pBig: 'ĐI 4 TÍNH 3', pS1: 'Áp dụng cho buffet từ 349K trở lên', pS2: 'Nhóm 4 khách chỉ tính tiền 3 khách.', pS3: 'Chi tiết vui lòng gọi 0934 971 972', cT: 'Buffet Coca', cS: 'Dành cho buổi trưa', 
     },
     en: {
       eyebrow: 'Menu', title: 'Menu', lead: 'Pick a menu, then turn the pages: from starters to mains and sides.',
       note: 'Buffet price per guest, VAT not included. Photos are for illustration only. Tap a page to zoom in.',
       cta: 'Book a table', page: 'Page', of: 'of', prev: 'Previous page', next: 'Next page', hint: 'Use the ← → keys or swipe to turn pages',
       perGuest: '/ GUEST', city: 'DA NANG', menu: 'BUFFET MENU',
-      promo: 'Offer: dine 4, pay for 3, on buffets from 349K up, all day Mon to Thu, Fri, Sat, Sun until 4 PM (excl. public holidays).', pT: 'Group offer', pBig: 'DINE 4, PAY 3', pS1: 'On buffets from 349K up', pS2: 'A group of 4 pays for 3 guests. Valid all day Monday to Thursday; Friday, Saturday and Sunday from opening until 4:00 PM only. Not available on public holidays.', pS3: 'For details please call 0934 971 972', cL: 'en', cT: 'Coca buffet', cT2: 'at lunch', cS: 'Lunchtime only', cEb: 'Drinks', cTag: 'Ice-cold with your grill', cHr: 'Lunch', cHot: 'Hotline', 
+      promo: 'Offer: dine 4, pay for 3, on buffets from 349K up.', pT: 'Group offer', pBig: 'DINE 4, PAY 3', pS1: 'On buffets from 349K up', pS2: 'A group of 4 pays for 3 guests.', pS3: 'For details please call 0934 971 972', cT: 'Coca buffet', cS: 'Lunchtime only', 
     },
   };
   const $ = (id) => document.getElementById(id);
@@ -54,7 +53,7 @@
   const mq = window.matchMedia('(max-width: 760px)');
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let bookKey = (BOOKS[new URLSearchParams(location.search).get('book')] ? new URLSearchParams(location.search).get('book') : '269K'), pages = [], f = 0, cur = 0, leafEls = [], lb = -1, imgs = [];
-  const url = (n) => `/img/menu/${n.replace(/\.jpg$/, ".webp")}`;
+  const url = (n) => `/img/menu/${n}`;
 
   function build() {
     const B = BOOKS[bookKey], narrow = mq.matches;
@@ -72,16 +71,7 @@
     pages.push({ t: 'img', src: 'back.jpg', edge: true });
     imgs = []; pages.forEach((x) => { if (x.zoom && !imgs.includes(url(x.src))) imgs.push(url(x.src)); });
   }
-  { const lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = '/css/menu-coca.css?v=20261125'; document.head.appendChild(lk); }
   const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
-
-  // Trang Buffet Coca trưa: thiết kế riêng (css/menu-coca.css), chai Coca 1,5L, tem giá vàng 15K.
-  function cocaParts(L) {
-    // Poster dựng sẵn thành ảnh (img/menu/coca-poster-vi|en.webp) nên chữ và hình không bao giờ chồng lấn, không phụ thuộc font.
-    const img = mk('img', 'cc-poster'); img.src = '/img/menu/coca-poster-' + (L.cL || 'vi') + '.webp?v=20261125';
-    img.alt = L.cT + ' ' + L.cT2 + ' – 15K – 10:30–14:00 – 0934 971 972'; img.decoding = 'async';
-    return [img];
-  }
 
   function pageEl(pg, idx) {
     const L = TXT[lang()], e = mk('div', 'pg');
@@ -93,7 +83,7 @@
     } else if (pg.t === 'info') {
       e.classList.add('infopg');
       if (pg.kind === 'promo') e.append(mk('div', 'dv-no', L.pT), mk('div', 'cv-k', '特典'), mk('div', 'pr-big', L.pBig), mk('div', 'cv-rule'), mk('div', 'pr-s', L.pS1), mk('div', 'pr-s2', L.pS2), mk('div', 'pr-s3', L.pS3));
-      else e.classList.add('coca'), e.append(...cocaParts(L));
+      else { const p = mk('div', 'cv-p', '15K'); p.append(mk('small', '', L.perGuest)); e.append(mk('div', 'dv-no', L.cS), mk('div', 'cv-k kana', 'コーラ'), mk('div', 'pr-big', L.cT), mk('div', 'cv-rule'), p); }
     } else if (pg.t === 'wide') {
       e.classList.add('imgpg', 'widepg', pg.side === 'L' ? 'wl' : 'wr'); e.style.setProperty('--w', `url("${new URL(url(pg.src), document.baseURI).href}")`);
       e.dataset.src = url(pg.src); e.addEventListener('click', () => openLb(imgs.indexOf(url(pg.src))));
@@ -159,13 +149,22 @@
     const L = TXT[lang()];
     $('m-eyebrow').textContent = L.eyebrow; $('m-title').textContent = L.title; $('m-lead').textContent = L.lead; $('note').textContent = L.note; $('m-cta').textContent = L.cta; $('hint').textContent = L.hint;
     const tabs = $('tabs'); tabs.textContent = '';
-    const CAP = { '219K': { vi: 'Buổi trưa', en: 'Lunch' }, carte: { vi: 'Gọi món', en: 'Order' }, drinks: { vi: 'Thức uống', en: 'Beverages' } };
+    const CAP = { '199K': { vi: 'Buổi trưa', en: 'Lunch' }, carte: { vi: 'Gọi món', en: 'Order' }, drinks: { vi: 'Thức uống', en: 'Beverages' } };
     const MAIN = { carte: { vi: 'Menu lẻ', en: 'À la carte' }, drinks: { vi: 'Đồ uống', en: 'Drinks' } };
     Object.keys(BOOKS).forEach((k) => {
       if (k === '269K' || k === 'carte') tabs.append(mk('span', 'tsep'));
       const b = mk('button', ''); b.type = 'button'; b.setAttribute('aria-pressed', String(k === bookKey));
       b.append(mk('small', '', CAP[k] ? tr(CAP[k]) : 'Buffet'), mk('b', '', MAIN[k] ? tr(MAIN[k]) : k));
-      b.addEventListener('click', () => { if (k === bookKey) return; bookKey = k; f = 0; cur = 0; fullRender(); });
+      b.addEventListener('click', () => {
+        if (k === bookKey) return;
+        bookKey = k; f = 0; cur = 0;
+        try {
+          const u = new URL(location.href);
+          u.searchParams.set('book', k);
+          history.replaceState(null, '', u.pathname + u.search);
+        } catch (e) { /* bỏ qua */ }
+        fullRender();
+      });
       tabs.append(b);
     });
     const on = tabs.querySelector('[aria-pressed=true]'); if (on && tabs.scrollWidth > tabs.clientWidth) tabs.scrollLeft = on.offsetLeft - (tabs.clientWidth - on.offsetWidth) / 2;
@@ -187,7 +186,18 @@
   function openLb(i) { if (i < 0) return; lb = i; $('lb').hidden = false; document.body.style.overflow = 'hidden'; showLb(); $('lb-x').focus(); }
   function closeLb() { $('lb').hidden = true; document.body.style.overflow = ''; }
   function stepLb(d) { lb = (lb + d + imgs.length) % imgs.length; showLb(); }
-  $('lb-x').addEventListener('click', closeLb); $('lb-prev').addEventListener('click', () => stepLb(-1)); $('lb-next').addEventListener('click', () => stepLb(1));
+  $('lb-x').addEventListener('click', closeLb);
+  $('lb-prev').addEventListener('click', () => stepLb(-1));
+  $('lb-next').addEventListener('click', () => stepLb(1));
+  $('lb-img').addEventListener('click', (e) => { if (e.target === $('lb-img')) closeLb(); });
+  let lbX = null;
+  $('lb').addEventListener('pointerdown', (e) => { lbX = e.clientX; });
+  $('lb').addEventListener('pointerup', (e) => {
+    if (lbX === null) return;
+    const dx = e.clientX - lbX; lbX = null;
+    if (Math.abs(dx) > 50) stepLb(dx < 0 ? 1 : -1);
+  });
+  $('lb').addEventListener('pointercancel', () => { lbX = null; });
   $('prev').addEventListener('click', () => step(-1)); $('next').addEventListener('click', () => step(1));
   document.addEventListener('keydown', (e) => {
     if (!$('lb').hidden) { if (e.key === 'Escape') closeLb(); if (e.key === 'ArrowLeft') stepLb(-1); if (e.key === 'ArrowRight') stepLb(1); return; }
