@@ -1,7 +1,7 @@
 const bcrypt = require('bcryptjs');
 const db = require('../db');
-const staffAuth = require('./staffAuth');
 const { AppError } = require('../errors');
+const { getSettings, clearSettingsCache } = require('../settings');
 
 const LOCAL = "'Asia/Ho_Chi_Minh'";
 const BCRYPT_ROUNDS = 10;
@@ -144,7 +144,6 @@ async function updateMember(actor, id, input) {
 
 // ---- Đặt lại mật khẩu cho người khác ----
 async function resetPassword(actor, id, newPassword) {
-  await staffAuth.ensureCol(); // trước giao dịch (ALTER TABLE không được chạy khi giao dịch đang giữ khóa bảng staff)
   const password = validatePassword(newPassword);
   const hash = await bcrypt.hash(password, BCRYPT_ROUNDS);
   return db.withTransaction(async (client) => {
@@ -152,21 +151,20 @@ async function resetPassword(actor, id, newPassword) {
     if (!cur) throw new AppError(404, 'Không tìm thấy nhân viên', 'NOT_FOUND');
     if (cur.id === actor.id) throw new AppError(400, 'Hãy dùng chức năng đổi mật khẩu của chính bạn', 'SELF_CHANGE');
     assertCanManageRole(actor, cur.role_code);
-    await client.query('UPDATE staff SET password_hash = $1, password_changed_at = now() WHERE id = $2', [hash, id]);
+    await client.query('UPDATE staff SET password_hash = $1 WHERE id = $2', [hash, id]);
     await audit(client, actor, 'staff.reset_password', id, { username: cur.username });
   });
 }
 
 // ---- Tự đổi mật khẩu ----
 async function changeOwnPassword(actor, oldPassword, newPassword) {
-  await staffAuth.ensureCol(); // trước giao dịch (ALTER TABLE không được chạy khi giao dịch đang giữ khóa bảng staff)
   const password = validatePassword(newPassword);
   const { rows } = await db.query('SELECT password_hash FROM staff WHERE id = $1', [actor.id]);
   const ok = rows.length > 0 && await bcrypt.compare(String(oldPassword || ''), rows[0].password_hash);
   if (!ok) throw new AppError(400, 'Mật khẩu hiện tại không đúng', 'BAD_OLD_PASSWORD');
   const hash = await bcrypt.hash(password, BCRYPT_ROUNDS);
   await db.withTransaction(async (client) => {
-    await client.query('UPDATE staff SET password_hash = $1, password_changed_at = now() WHERE id = $2', [hash, actor.id]);
+    await client.query('UPDATE staff SET password_hash = $1 WHERE id = $2', [hash, actor.id]);
     await audit(client, actor, 'staff.change_password', actor.id, { username: actor.username });
   });
 }
@@ -208,7 +206,69 @@ async function listAudit({ from, to, action, staffId, q, limit, offset }) {
   };
 }
 
+// ---- Chế độ bảo trì trang web ----
+async function getMaintenance() {
+  const s = await getSettings();
+  return {
+    enabled: s.maintenance_mode === 'true',
+    title: s.maintenance_title || 'Hệ thống đang bảo trì nâng cấp',
+    message: s.maintenance_message || '',
+    eta: s.maintenance_eta || '',
+    allowLookup: s.maintenance_allow_lookup !== 'false',
+  };
+}
+
+async function updateMaintenance(actor, input) {
+  const cur = await getMaintenance();
+  const enabled = input.enabled !== undefined ? Boolean(input.enabled) : cur.enabled;
+  const title = input.title !== undefined ? String(input.title || '').trim() : cur.title;
+  const message = input.message !== undefined ? String(input.message || '').trim() : cur.message;
+  const eta = input.eta !== undefined ? String(input.eta || '').trim() : cur.eta;
+  const allowLookup = input.allowLookup !== undefined ? Boolean(input.allowLookup) : cur.allowLookup;
+
+  if (title.length < 2 || title.length > 120) {
+    throw new AppError(400, 'Tiêu đề bảo trì từ 2 đến 120 ký tự', 'INVALID_TITLE');
+  }
+  if (message.length < 5 || message.length > 500) {
+    throw new AppError(400, 'Nội dung thông báo từ 5 đến 500 ký tự', 'INVALID_MESSAGE');
+  }
+  if (eta.length > 120) {
+    throw new AppError(400, 'Thời gian dự kiến tối đa 120 ký tự', 'INVALID_ETA');
+  }
+
+  const pairs = [
+    ['maintenance_mode', enabled ? 'true' : 'false', 'Bật/tắt chế độ bảo trì trang khách'],
+    ['maintenance_title', title, 'Tiêu đề thông báo bảo trì'],
+    ['maintenance_message', message, 'Nội dung thông báo bảo trì'],
+    ['maintenance_eta', eta, 'Thời gian dự kiến hoàn tất bảo trì'],
+    ['maintenance_allow_lookup', allowLookup ? 'true' : 'false', 'Cho phép khách tra cứu đặt bàn khi đang bảo trì'],
+  ];
+
+  await db.withTransaction(async (client) => {
+    for (const [k, v, desc] of pairs) {
+      await client.query(
+        `INSERT INTO settings (key, value, description)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+        [k, v, desc]
+      );
+    }
+    const action = enabled !== cur.enabled
+      ? (enabled ? 'system.maintenance_on' : 'system.maintenance_off')
+      : 'system.maintenance_update';
+    await client.query(
+      `INSERT INTO audit_logs (staff_id, actor_label, action, entity_type, entity_id, detail)
+       VALUES ($1, 'staff', $2, 'system', 'maintenance', $3::jsonb)`,
+      [actor.id, action, JSON.stringify({ enabled, title, eta, allowLookup })]
+    );
+  });
+
+  clearSettingsCache();
+  return getMaintenance();
+}
+
 module.exports = {
   listMembers, listRoles, createMember, updateMember, resetPassword, changeOwnPassword, listAudit,
+  getMaintenance, updateMaintenance,
   validateUsername, validatePassword,
 };
