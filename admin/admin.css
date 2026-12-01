@@ -1169,31 +1169,8 @@ a.btn {
   display: none;
 }
 
-/* Nút đăng xuất nhanh trên thanh tiêu đề (chỉ hiện trên điện thoại) */
-.bar-logout {
-  display: none;
-  flex: none;
-  white-space: nowrap;
-  margin-left: auto;
-  color: #a40e14;
-  border-color: #e3b5b7;
-}
-
 /* Sửa lỗi menu và nút Đăng xuất trên điện thoại */
 @media (max-width: 860px) {
-  .bar h1 {
-    flex: 1;
-    min-width: 0;
-    font-size: 17px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .bar-logout {
-    display: inline-flex;
-  }
-
   .side {
     height: 100dvh;
   }
