@@ -239,7 +239,8 @@ a.btn { text-decoration: none; color: inherit; }
 .tl-body { display: grid; gap: 6px; }
 .tl-row { display: flex; align-items: center; min-height: 36px; }
 .tl-track { position: relative; flex: 1; height: 34px; background: #f8f9fb; border: 1px solid #e5e8ec; border-radius: 6px; }
-.tl-bar { position: absolute; top: 4px; height: 26px; border: 0; border-radius: 5px; padding: 0 7px; font: inherit; font-size: 12px; font-weight: 600; color: #fff; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; text-align: left; }
+.tl-bar { position: absolute; top: 4px; height: 26px; border: 0; border-radius: 5px; padding: 0 8px; font: inherit; font-size: 12px; font-weight: 600; color: #fff; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; justify-content: center; text-align: center; letter-spacing: 0.1px; }
+.tl-bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; width: 100%; }
 .tl-bar.wait { background: #c98a1b; }
 .tl-bar.seated { background: #1f7a4d; }
 .tl-bar.done { background: #6b7683; }

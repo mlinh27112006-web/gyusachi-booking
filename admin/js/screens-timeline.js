@@ -32,6 +32,7 @@
   const ACTION_META = {
     arrive:  { path: 'arrive',  label: 'Khách đã đến', cls: 'primary', confirm: null },
     release: { path: 'release', label: 'Khách đã về', cls: 'primary', confirm: (r) => ({ title: 'Khách đã về thật chưa?', text: `Bàn ${r.tableCode.toUpperCase()} (${r.customerName}) sẽ được dọn rồi mở lại cho khách khác.`, yes: 'Khách đã về', danger: false }) },
+    edit:    { path: 'edit',    label: 'Sửa lượt', cls: '', confirm: null },
     no_show: { path: 'no-show', label: 'Không đến', cls: '', confirm: (r) => ({ title: 'Đánh dấu khách không đến?', text: `${r.customerName} (${r.customerPhone}) sẽ bị tăng số lần không đến và trả lại bàn ${r.tableCode.toUpperCase()}.`, yes: 'Không đến', danger: true }) },
     cancel:  { path: 'cancel',  label: 'Hủy lượt', cls: 'danger-ghost', confirm: (r) => ({ title: 'Hủy lượt đặt này?', text: `Lượt ${r.bookingCode} của ${r.customerName} sẽ bị hủy và trả lại bàn ${r.tableCode.toUpperCase()}.`, yes: 'Hủy lượt đặt', danger: true }) },
   };
@@ -112,7 +113,9 @@
         const btns = Object.keys(ACTION_META).filter((k) => {
           const hasPerm = k === 'cancel'
             ? Admin.can(['reservation.cancel', 'reservation.update_status'])
-            : Admin.can(['reservation.status.update', 'reservation.update_status']);
+            : k === 'edit'
+              ? Admin.can(['reservation.details.update', 'reservation.update_status'])
+              : Admin.can(['reservation.status.update', 'reservation.update_status']);
           return hasPerm && r.actions && r.actions[k];
         }).map((k) => {
           const m = ACTION_META[k];
@@ -161,9 +164,10 @@
             const width = Math.max(2.2, right - left);
             const stInfo = R.statusOf(r);
             const activeCls = st.selId === r.id ? ' sel' : '';
-            const tip = `${r.start.slice(11)}–${r.end.slice(11)} · ${r.customerName} (${r.partySize} khách) · ${stInfo.t}`;
+            const tip = `${r.bookingCode} · ${r.start.slice(11)}–${r.end.slice(11)} · ${r.customerName} (${r.partySize} khách) · ${stInfo.t}`;
+            const labelText = `${r.start.slice(11)}–${r.end.slice(11)} · ${r.partySize} khách`;
             return `<button type="button" class="tl-bar ${esc(stInfo.c)}${activeCls}" style="left:${left.toFixed(2)}%;width:${width.toFixed(2)}%" data-res-id="${r.id}" title="${esc(tip)}">
-              <span>${esc(r.start.slice(11))} ${esc(r.customerName)} (${r.partySize})</span>
+              <span>${esc(labelText)}</span>
             </button>`;
           }).join('');
 
@@ -241,12 +245,16 @@
         const actKey = btn.dataset.tlAct;
         const r = st.list.find((x) => x.id === Number(btn.dataset.id));
         if (!r || !ACTION_META[actKey]) return;
+        if (actKey === 'edit' && Admin.openEditReservation) {
+          Admin.openEditReservation(r, load);
+          return;
+        }
         const meta = ACTION_META[actKey];
         let payload;
         if (actKey === 'cancel' && Admin.promptCancelReason) {
           const reason = await Admin.promptCancelReason(r);
           if (reason === null) return;
-          payload = { reason };
+          payload = reason ? { reason } : {};
         } else if (meta.confirm) {
           const cfg = meta.confirm(r);
           if (!(await Admin.confirm(cfg.title, cfg.text, cfg.yes, cfg.danger))) return;
