@@ -197,7 +197,17 @@ async function staffAction(req, res, next) {
   try {
     const action = ACTIONS[req.params.action];
     if (!action) throw new AppError(404, 'Thao tác không tồn tại', 'NOT_FOUND');
-    res.json(await staffRes.transition(rules.validateId(req.params.id, 'lượt đặt'), action, req.user));
+    const perms = req.user.permissions || [];
+    if (action === 'cancel') {
+      if (!perms.includes('reservation.cancel') && !perms.includes('reservation.update_status')) {
+        throw new AppError(403, 'Bạn không có quyền hủy lượt đặt bàn', 'FORBIDDEN');
+      }
+    } else if (!perms.includes('reservation.status.update') && !perms.includes('reservation.update_status')) {
+      throw new AppError(403, 'Bạn không có quyền cập nhật trạng thái đặt bàn', 'FORBIDDEN');
+    }
+    const b = body(req);
+    const reason = b.reason !== undefined ? String(b.reason).trim() : '';
+    res.json(await staffRes.transition(rules.validateId(req.params.id, 'lượt đặt'), action, req.user, { reason }));
   } catch (err) { next(err); }
 }
 

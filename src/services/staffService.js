@@ -29,11 +29,14 @@ function validateFullName(raw) {
 }
 
 // ---- Quy tắc phân quyền theo vai trò đích ----
-// owner: không ai sửa được qua API. admin: chỉ người có quyền staff.create_admin (owner).
+// owner: không ai sửa/gán được qua API.
+// admin: yêu cầu quyền staff.create_admin (owner hoặc admin được cấp quyền, không tự nâng quyền chính mình).
 function assertCanManageRole(actor, roleCode) {
-  if (roleCode === 'owner') throw new AppError(403, 'Không thể thay đổi tài khoản chủ nhà hàng (owner)', 'FORBIDDEN');
-  if (roleCode === 'admin' && !actor.permissions.includes('staff.create') && !actor.permissions.includes('staff.create_admin')) {
-    throw new AppError(403, 'Bạn không có quyền quản lý tài khoản quản trị viên', 'FORBIDDEN');
+  if (roleCode === 'owner') {
+    throw new AppError(403, 'Không thể tạo hoặc thay đổi tài khoản chủ nhà hàng (owner)', 'FORBIDDEN');
+  }
+  if (roleCode === 'admin' && !actor.permissions.includes('staff.create_admin')) {
+    throw new AppError(403, 'Bạn không có quyền tạo hoặc quản lý tài khoản quản trị viên (cần quyền staff.create_admin)', 'FORBIDDEN');
   }
 }
 
@@ -73,7 +76,7 @@ async function listMembers() {
 // Chỉ trả vai trò mà người thao tác được phép gán.
 async function listRoles(actor) {
   const { rows } = await db.query('SELECT code, name FROM roles ORDER BY id');
-  const canAdmin = actor.permissions.includes('staff.create') || actor.permissions.includes('staff.create_admin');
+  const canAdmin = actor.permissions.includes('staff.create_admin');
   return rows.filter((r) => r.code !== 'owner' && (r.code !== 'admin' || canAdmin));
 }
 
@@ -99,7 +102,7 @@ async function createMember(actor, input) {
       if (err.code === '23505') throw new AppError(409, 'Tên đăng nhập này đã được dùng', 'USERNAME_TAKEN');
       throw err;
     }
-    await audit(client, actor, 'staff.create', id, { username, role: role.code });
+    await audit(client, actor, 'staff.create', id, { username, role: role.code, by: actor.username });
     return toMember((await client.query(`${SELECT_MEMBER} WHERE s.id = $1`, [id])).rows[0]);
   });
 }
@@ -137,7 +140,7 @@ async function updateMember(actor, id, input) {
 
     params.push(id);
     await client.query(`UPDATE staff SET ${sets.join(', ')} WHERE id = $${params.length}`, params);
-    await audit(client, actor, 'staff.update', id, { username: cur.username, ...detail });
+    await audit(client, actor, 'staff.update', id, { username: cur.username, by: actor.username, ...detail });
     return toMember((await client.query(`${SELECT_MEMBER} WHERE s.id = $1`, [id])).rows[0]);
   });
 }

@@ -13,7 +13,11 @@
 
   // ---------- Tiện ích ----------
   Admin.esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  Admin.can = (perm) => !!(Admin.user && Admin.user.permissions.includes(perm));
+  Admin.can = (perm) => {
+    if (!Admin.user) return false;
+    if (Array.isArray(perm)) return perm.some((p) => Admin.user.permissions.includes(p));
+    return Admin.user.permissions.includes(perm);
+  };
 
   let toastTimer = null;
   Admin.toast = (msg, ok) => {

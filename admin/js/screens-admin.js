@@ -121,7 +121,7 @@
 
       const roleOptions = (sel) => roles.map((r) => `<option value="${r.code}"${r.code === sel ? ' selected' : ''}>${esc(r.name)}</option>`).join('');
       // Có sửa được tài khoản này không: không phải owner, không phải chính mình, admin chỉ owner sửa.
-      const editable = (m) => canEdit && m.role !== 'owner' && m.id !== Admin.user.id && (m.role !== 'admin' || Admin.user.role === 'owner');
+      const editable = (m) => canEdit && m.role !== 'owner' && m.id !== Admin.user.id && (m.role !== 'admin' || Admin.can('staff.create_admin'));
 
       function draw() {
         $('#s-list').innerHTML = `<table class="tbl-list"><thead><tr><th>Họ tên</th><th>Tên đăng nhập</th><th>Vai trò</th><th>Trạng thái</th><th>Tạo lúc</th><th>Thao tác</th></tr></thead><tbody>${members.map((m) => `

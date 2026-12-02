@@ -63,38 +63,51 @@ INSERT INTO roles (code, name) VALUES
  ('fanpage_staff', 'Nhân viên fanpage');
 
 INSERT INTO permissions (code, description) VALUES
- ('table.view',            'Xem sơ đồ bàn'),
- ('reservation.view',      'Xem danh sách và chi tiết đặt bàn'),
- ('reservation.create',    'Tạo đặt bàn hộ khách'),
- ('reservation.update_status', 'Đổi trạng thái đặt bàn (đã đến, đã về, không đến, hủy)'),
- ('report.view',           'Xem báo cáo thống kê'),
- ('facebook.handle',       'Xử lý tin nhắn Facebook'),
- ('staff.view',            'Xem danh sách nhân viên'),
- ('staff.create',          'Tạo tài khoản nhân viên'),
- ('staff.create_admin',    'Tạo tài khoản quản trị viên'),
- ('audit.view',            'Xem nhật ký thao tác');
+ ('table.view',                'Xem sơ đồ bàn'),
+ ('reservation.view',          'Xem danh sách và chi tiết đặt bàn'),
+ ('reservation.create',        'Tạo đặt bàn hộ khách'),
+ ('reservation.status.update', 'Cập nhật trạng thái đặt bàn (đã đến, đã về, không đến)'),
+ ('reservation.details.update','Sửa thông tin đặt bàn (bàn, giờ, số khách)'),
+ ('reservation.cancel',        'Hủy lượt đặt bàn (nhân viên bắt buộc ghi lý do)'),
+ ('report.view',               'Xem báo cáo thống kê'),
+ ('report.export',             'Xuất báo cáo ra tệp CSV'),
+ ('facebook.conversation',     'Xem hội thoại và nhắn trả lời khách trên Fanpage'),
+ ('facebook.script.view',      'Xem kịch bản trả lời tự động trên Fanpage'),
+ ('facebook.script.manage',    'Thêm, sửa, bật/tắt, xóa kịch bản trả lời tự động'),
+ ('staff.view',                'Xem danh sách nhân viên'),
+ ('staff.create',              'Tạo và quản lý tài khoản nhân viên'),
+ ('staff.create_admin',        'Tạo và quản lý tài khoản quản trị viên'),
+ ('audit.view',                'Xem nhật ký thao tác');
 
 INSERT INTO role_permissions (role_id, permission_code)
 SELECT r.id, p.perm
 FROM roles r
 JOIN (VALUES
  ('owner','table.view'), ('owner','reservation.view'), ('owner','reservation.create'),
- ('owner','reservation.update_status'), ('owner','report.view'), ('owner','facebook.handle'),
+ ('owner','reservation.status.update'), ('owner','reservation.details.update'), ('owner','reservation.cancel'),
+ ('owner','report.view'), ('owner','report.export'),
+ ('owner','facebook.conversation'), ('owner','facebook.script.view'), ('owner','facebook.script.manage'),
  ('owner','staff.view'), ('owner','staff.create'), ('owner','staff.create_admin'), ('owner','audit.view'),
 
  ('admin','table.view'), ('admin','reservation.view'), ('admin','reservation.create'),
- ('admin','reservation.update_status'), ('admin','report.view'), ('admin','facebook.handle'),
- ('admin','staff.view'), ('admin','staff.create'), ('admin','audit.view'),
+ ('admin','reservation.status.update'), ('admin','reservation.details.update'), ('admin','reservation.cancel'),
+ ('admin','report.view'), ('admin','report.export'),
+ ('admin','facebook.conversation'), ('admin','facebook.script.view'), ('admin','facebook.script.manage'),
+ ('admin','staff.view'), ('admin','staff.create'), ('admin','staff.create_admin'), ('admin','audit.view'),
 
  ('manager','table.view'), ('manager','reservation.view'), ('manager','reservation.create'),
- ('manager','reservation.update_status'), ('manager','report.view'), ('manager','facebook.handle'),
+ ('manager','reservation.status.update'), ('manager','reservation.details.update'), ('manager','reservation.cancel'),
+ ('manager','report.view'), ('manager','report.export'),
+ ('manager','facebook.conversation'), ('manager','facebook.script.view'), ('manager','facebook.script.manage'),
 
  ('hotline_staff','table.view'), ('hotline_staff','reservation.view'),
- ('hotline_staff','reservation.create'), ('hotline_staff','reservation.update_status'),
+ ('hotline_staff','reservation.create'), ('hotline_staff','reservation.status.update'),
+ ('hotline_staff','reservation.details.update'), ('hotline_staff','reservation.cancel'),
 
  ('fanpage_staff','table.view'), ('fanpage_staff','reservation.view'),
- ('fanpage_staff','reservation.create'), ('fanpage_staff','reservation.update_status'),
- ('fanpage_staff','facebook.handle')
+ ('fanpage_staff','reservation.create'), ('fanpage_staff','reservation.status.update'),
+ ('fanpage_staff','reservation.details.update'), ('fanpage_staff','reservation.cancel'),
+ ('fanpage_staff','facebook.conversation'), ('fanpage_staff','facebook.script.view')
 ) AS p(role_code, perm) ON p.role_code = r.code;
 
 -- ---------------------------------------------------------------------

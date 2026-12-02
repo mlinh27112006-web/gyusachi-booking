@@ -109,12 +109,15 @@
           return;
         }
         const badge = R.statusOf(r);
-        const btns = Admin.can('reservation.update_status')
-          ? Object.keys(ACTION_META).filter((k) => r.actions && r.actions[k]).map((k) => {
-              const m = ACTION_META[k];
-              return `<button type="button" class="btn sm ${m.cls}" data-tl-act="${k}" data-id="${r.id}">${m.label}</button>`;
-            }).join('')
-          : '';
+        const btns = Object.keys(ACTION_META).filter((k) => {
+          const hasPerm = k === 'cancel'
+            ? Admin.can(['reservation.cancel', 'reservation.update_status'])
+            : Admin.can(['reservation.status.update', 'reservation.update_status']);
+          return hasPerm && r.actions && r.actions[k];
+        }).map((k) => {
+          const m = ACTION_META[k];
+          return `<button type="button" class="btn sm ${m.cls}" data-tl-act="${k}" data-id="${r.id}">${m.label}</button>`;
+        }).join('');
 
         box.innerHTML = `
           <h2>Bàn ${esc(r.tableCode.toUpperCase())} <small class="muted">(Tầng ${r.floor})</small></h2>
@@ -239,13 +242,18 @@
         const r = st.list.find((x) => x.id === Number(btn.dataset.id));
         if (!r || !ACTION_META[actKey]) return;
         const meta = ACTION_META[actKey];
-        if (meta.confirm) {
+        let payload;
+        if (actKey === 'cancel' && Admin.promptCancelReason) {
+          const reason = await Admin.promptCancelReason(r);
+          if (reason === null) return;
+          payload = { reason };
+        } else if (meta.confirm) {
           const cfg = meta.confirm(r);
           if (!(await Admin.confirm(cfg.title, cfg.text, cfg.yes, cfg.danger))) return;
         }
         btn.disabled = true;
         try {
-          await Admin.api('POST', `/api/staff/reservations/${r.id}/${meta.path}`);
+          await Admin.api('POST', `/api/staff/reservations/${r.id}/${meta.path}`, payload);
           Admin.toast(`${meta.label}: ${r.tableCode.toUpperCase()} (${r.customerName})`, true);
           await load();
         } catch (e) {

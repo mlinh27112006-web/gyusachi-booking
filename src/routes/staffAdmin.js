@@ -1,6 +1,6 @@
 const express = require('express');
 const c = require('../controllers/staffController');
-const { authenticate, requirePermission } = require('../middleware/auth');
+const { authenticate, requirePermission, requireAnyPermission } = require('../middleware/auth');
 
 const router = express.Router();
 router.use(authenticate);

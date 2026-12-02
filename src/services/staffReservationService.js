@@ -88,8 +88,17 @@ async function list({ date, status, channel, q }) {
   return rows.map((r) => toDto(r, now, settings));
 }
 
-async function transition(id, action, user) {
+async function transition(id, action, user, opts = {}) {
   const settings = await getSettings();
+  const isSupervisor = ['owner', 'admin', 'manager'].includes(user.role);
+  const reason = String((opts && opts.reason) || '').trim();
+  if (action === 'cancel' && !isSupervisor && reason.length < 3) {
+    throw new AppError(400, 'Nhân viên hủy đặt bàn bắt buộc nhập lý do (ít nhất 3 ký tự)', 'CANCEL_REASON_REQUIRED');
+  }
+  if (reason.length > 300) {
+    throw new AppError(400, 'Lý do hủy tối đa 300 ký tự', 'INVALID_REASON');
+  }
+
   return db.withTransaction(async (client) => {
     const found = await client.query(`${SELECT_SQL} WHERE r.id = $1 FOR UPDATE OF r`, [id]);
     if (found.rowCount === 0) throw new AppError(404, 'Không tìm thấy lượt đặt', 'NOT_FOUND');
@@ -112,14 +121,22 @@ async function transition(id, action, user) {
         [id, settings.cleanup_minutes]
       );
     } else {
-      await client.query('UPDATE reservations SET status = $2 WHERE id = $1', [id, action === 'cancel' ? 'cancelled' : 'no_show']);
+      const cancelNote = action === 'cancel' && reason
+        ? [row.note, `[Lý do hủy - ${user.fullName}]: ${reason}`].filter(Boolean).join(' | ')
+        : row.note;
+      await client.query(
+        'UPDATE reservations SET status = $2, note = $3 WHERE id = $1',
+        [id, action === 'cancel' ? 'cancelled' : 'no_show', cancelNote]
+      );
     }
+
+    const auditDetail = { bookingCode: row.booking_code, table: row.table_code, from: row.status };
+    if (action === 'cancel' && reason) auditDetail.reason = reason;
 
     await client.query(
       `INSERT INTO audit_logs (staff_id, actor_label, action, entity_type, entity_id, detail)
        VALUES ($1, 'staff', $2, 'reservation', $3, $4::jsonb)`,
-      [user.id, `reservation.${action}`, String(id),
-        JSON.stringify({ bookingCode: row.booking_code, table: row.table_code, from: row.status })]
+      [user.id, `reservation.${action}`, String(id), JSON.stringify(auditDetail)]
     );
 
     const after = await client.query(`${SELECT_SQL} WHERE r.id = $1`, [id]);
@@ -145,6 +162,11 @@ async function modify(id, input, user) {
     const nowMs = new Date((await client.query('SELECT now() AS n')).rows[0].n).getTime();
     if (!allowedActions(row, nowMs, settings).edit) {
       throw new AppError(409, 'Chỉ sửa được lượt đang chờ khách (chưa đến, chưa hủy và chưa hết giờ giữ bàn)', 'NOT_ALLOWED');
+    }
+    const isSupervisor = ['owner', 'admin', 'manager'].includes(user.role);
+    const startMs = new Date(row.start_time).getTime();
+    if (!isSupervisor && nowMs > startMs) {
+      throw new AppError(403, 'Lượt đặt đã qua giờ hẹn thuộc trường hợp ngoại lệ, vui lòng báo Quản lý xử lý', 'SUPERVISOR_ONLY');
     }
 
     const curDate = row.start_local.slice(0, 10);

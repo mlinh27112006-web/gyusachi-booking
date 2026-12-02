@@ -32,9 +32,44 @@
     return min > 0 ? `Trễ ${min >= 60 ? `${Math.floor(min / 60)} giờ ${min % 60} phút` : `${min} phút`}` : '';
   }
 
+  function canAction(key) {
+    if (key === 'cancel') return Admin.can(['reservation.cancel', 'reservation.update_status']);
+    return Admin.can(['reservation.status.update', 'reservation.update_status']);
+  }
+
+  function promptCancelReason(r) {
+    return new Promise((resolve) => {
+      const dlg = document.createElement('dialog');
+      dlg.innerHTML = `<form method="dialog" class="dlg" novalidate>
+        <h2>Hủy lượt đặt ${esc(r.bookingCode)}?</h2>
+        <p style="margin:0 0 10px">Khách <strong>${esc(r.customerName)}</strong> (${esc(r.customerPhone)}) – Bàn ${esc(r.tableCode.toUpperCase())}.</p>
+        <label>Lý do hủy đặt bàn (bắt buộc với nhân viên, lưu nhật ký)<textarea name="reason" rows="3" maxlength="300" placeholder="Ví dụ: Khách gọi báo đổi sang ngày khác..."></textarea></label>
+        <p class="err" role="alert"></p>
+        <div class="dlg-actions"><button type="button" class="btn" data-x>Đóng</button><button type="submit" class="btn danger">Xác nhận hủy</button></div>
+      </form>`;
+      document.body.appendChild(dlg);
+      const form = dlg.querySelector('form'); const err = dlg.querySelector('.err');
+      let out = null;
+      dlg.querySelector('[data-x]').addEventListener('click', () => dlg.close());
+      form.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const reason = form.reason.value.trim();
+        const isSup = Admin.user && ['owner', 'admin', 'manager'].includes(Admin.user.role);
+        if (!isSup && reason.length < 3) {
+          err.textContent = 'Vui lòng nhập lý do hủy (ít nhất 3 ký tự).';
+          return;
+        }
+        out = reason;
+        dlg.close();
+      });
+      dlg.addEventListener('close', () => { dlg.remove(); resolve(out); });
+      dlg.showModal();
+      form.reason.focus();
+    });
+  }
+
   function actionButtons(r) {
-    if (!Admin.can('reservation.update_status')) return '';
-    return ACTIONS.filter((a) => r.actions[a.key]).map((a) => `<button type="button" class="btn sm ${a.cls}" data-act="${a.key}" data-path="${a.path}" data-id="${r.id}">${a.label}</button>`).join('');
+    return ACTIONS.filter((a) => canAction(a.key) && r.actions[a.key]).map((a) => `<button type="button" class="btn sm ${a.cls}" data-act="${a.key}" data-path="${a.path}" data-id="${r.id}">${a.label}</button>`).join('');
   }
 
   // Gắn xử lý cho các nút thao tác trong một vùng. reload() được gọi sau khi đổi trạng thái thành công.
@@ -42,16 +77,25 @@
     root.addEventListener('click', async (ev) => {
       const btn = ev.target.closest('button[data-act]'); if (!btn || btn.disabled) return;
       const r = byId(Number(btn.dataset.id)); if (!r) return;
-      const c = CONFIRM[btn.dataset.act];
-      if (c) { const o = c(r); if (!(await Admin.confirm(o.title, o.text, o.yes, o.danger))) return; }
+      let payload;
+      if (btn.dataset.act === 'cancel') {
+        const reason = await promptCancelReason(r);
+        if (reason === null) return;
+        payload = { reason };
+      } else {
+        const c = CONFIRM[btn.dataset.act];
+        if (c) { const o = c(r); if (!(await Admin.confirm(o.title, o.text, o.yes, o.danger))) return; }
+      }
       root.querySelectorAll(`button[data-id="${r.id}"]`).forEach((b) => { b.disabled = true; });
       try {
-        await Admin.api('POST', `/api/staff/reservations/${r.id}/${btn.dataset.path}`);
+        await Admin.api('POST', `/api/staff/reservations/${r.id}/${btn.dataset.path}`, payload);
         Admin.toast(`${ACTIONS.find((a) => a.key === btn.dataset.act).label}: ${r.tableCode.toUpperCase()} (${r.customerName})`, true);
       } catch (e) { Admin.toast(e.message); }
       reload();
     });
   }
+
+  Admin.promptCancelReason = promptCancelReason;
 
   async function fetchList(params) {
     const q = new URLSearchParams(); Object.entries(params).forEach(([k, v]) => { if (v) q.set(k, v); });
