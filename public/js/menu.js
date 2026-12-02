@@ -155,16 +155,7 @@
       if (k === '269K' || k === 'carte') tabs.append(mk('span', 'tsep'));
       const b = mk('button', ''); b.type = 'button'; b.setAttribute('aria-pressed', String(k === bookKey));
       b.append(mk('small', '', CAP[k] ? tr(CAP[k]) : 'Buffet'), mk('b', '', MAIN[k] ? tr(MAIN[k]) : k));
-      b.addEventListener('click', () => {
-        if (k === bookKey) return;
-        bookKey = k; f = 0; cur = 0;
-        try {
-          const u = new URL(location.href);
-          u.searchParams.set('book', k);
-          history.replaceState(null, '', u.pathname + u.search);
-        } catch (e) { /* bỏ qua */ }
-        fullRender();
-      });
+      b.addEventListener('click', () => { if (k === bookKey) return; bookKey = k; f = 0; cur = 0; fullRender(); });
       tabs.append(b);
     });
     const on = tabs.querySelector('[aria-pressed=true]'); if (on && tabs.scrollWidth > tabs.clientWidth) tabs.scrollLeft = on.offsetLeft - (tabs.clientWidth - on.offsetWidth) / 2;
@@ -186,18 +177,7 @@
   function openLb(i) { if (i < 0) return; lb = i; $('lb').hidden = false; document.body.style.overflow = 'hidden'; showLb(); $('lb-x').focus(); }
   function closeLb() { $('lb').hidden = true; document.body.style.overflow = ''; }
   function stepLb(d) { lb = (lb + d + imgs.length) % imgs.length; showLb(); }
-  $('lb-x').addEventListener('click', closeLb);
-  $('lb-prev').addEventListener('click', () => stepLb(-1));
-  $('lb-next').addEventListener('click', () => stepLb(1));
-  $('lb-img').addEventListener('click', (e) => { if (e.target === $('lb-img')) closeLb(); });
-  let lbX = null;
-  $('lb').addEventListener('pointerdown', (e) => { lbX = e.clientX; });
-  $('lb').addEventListener('pointerup', (e) => {
-    if (lbX === null) return;
-    const dx = e.clientX - lbX; lbX = null;
-    if (Math.abs(dx) > 50) stepLb(dx < 0 ? 1 : -1);
-  });
-  $('lb').addEventListener('pointercancel', () => { lbX = null; });
+  $('lb-x').addEventListener('click', closeLb); $('lb-prev').addEventListener('click', () => stepLb(-1)); $('lb-next').addEventListener('click', () => stepLb(1));
   $('prev').addEventListener('click', () => step(-1)); $('next').addEventListener('click', () => step(1));
   document.addEventListener('keydown', (e) => {
     if (!$('lb').hidden) { if (e.key === 'Escape') closeLb(); if (e.key === 'ArrowLeft') stepLb(-1); if (e.key === 'ArrowRight') stepLb(1); return; }

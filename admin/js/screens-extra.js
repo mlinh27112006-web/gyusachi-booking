@@ -45,9 +45,7 @@
         try { const r = await Admin.api('GET', '/api/staff/facebook/conversations'); if (dead) return; st.convs = r.conversations; drawConvs(); } catch (e) { if (!dead) Admin.toast(errText(e)); }
       }
       function drawConvs() {
-        const ul = $('#conv');
-        const prevScroll = ul.scrollTop;
-        ul.textContent = '';
+        const ul = $('#conv'); ul.textContent = '';
         if (!st.convs.length) { ul.innerHTML = '<li class="muted">Chưa có tin nhắn nào.</li>'; return; }
         for (const c of st.convs) {
           const li = document.createElement('li'); const b = document.createElement('button'); b.type = 'button';
@@ -56,7 +54,6 @@
           b.addEventListener('click', () => { st.sel = c.senderId; drawConvs(); loadMsgs(); });
           li.appendChild(b); ul.appendChild(li);
         }
-        ul.scrollTop = prevScroll;
       }
       async function loadMsgs() {
         if (!st.sel) return;
@@ -141,7 +138,6 @@
     'reservation.cancel': 'Hủy đặt bàn', 'reservation.status': 'Đổi trạng thái', 'staff.create': 'Tạo nhân viên', 'staff.update': 'Sửa nhân viên',
     'staff.reset_password': 'Đặt lại mật khẩu', 'staff.change_password': 'Đổi mật khẩu', 'facebook.reply': 'Trả lời Facebook',
     'facebook.rule_create': 'Thêm kịch bản', 'facebook.rule_update': 'Sửa kịch bản', 'facebook.rule_delete': 'Xóa kịch bản',
-    'system.maintenance_on': 'Bật bảo trì web', 'system.maintenance_off': 'Tắt bảo trì web', 'system.maintenance_update': 'Sửa thông báo bảo trì',
   };
   const GROUPS = [['', 'Mọi thao tác'], ['reservation', 'Đặt bàn'], ['staff', 'Nhân viên'], ['facebook', 'Facebook']];
   const PAGE = 50;

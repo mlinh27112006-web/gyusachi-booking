@@ -12,35 +12,6 @@ app.use(express.json({
   verify: (req, res, buf) => { req.rawBody = buf; },
 }));
 
-// Chế độ bảo trì trang khách: chặn trang HTML khách (trừ /admin, /api, tài nguyên tĩnh và chế độ xem trước ?preview=1).
-app.use(async (req, res, next) => {
-  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
-  const p = req.path;
-  if (
-    p === '/maintenance.html' ||
-    p.startsWith('/admin') ||
-    p.startsWith('/api') ||
-    p.startsWith('/img/') ||
-    p.startsWith('/css/') ||
-    p.startsWith('/js/') ||
-    p === '/favicon.ico'
-  ) {
-    return next();
-  }
-  try {
-    const s = await getSettings();
-    if (s.maintenance_mode !== 'true') return next();
-    if (req.query && req.query.preview === '1') return next();
-    if (s.maintenance_allow_lookup !== 'false' && (p === '/lookup.html' || p === '/lookup')) {
-      return next();
-    }
-    res.status(503).set('Cache-Control', 'no-store');
-    return res.sendFile(path.join(__dirname, '..', 'public', 'maintenance.html'));
-  } catch (err) {
-    return next();
-  }
-});
-
 // Trang khách ở gốc, trang quản trị ở /admin.
 app.use(express.static(path.join(__dirname, '..', 'public')));
 app.use('/admin', express.static(path.join(__dirname, '..', 'admin')));
@@ -74,13 +45,6 @@ app.get('/api/settings', async (req, res, next) => {
       bookingWindowDays: s.booking_window_days,
       maxOnlinePartySize: s.max_online_party_size,
       openingHours: hours.rows,
-      maintenance: {
-        active: s.maintenance_mode === 'true',
-        title: s.maintenance_title,
-        message: s.maintenance_message,
-        eta: s.maintenance_eta,
-        allowLookup: s.maintenance_allow_lookup !== 'false',
-      },
     });
   } catch (err) {
     next(err);

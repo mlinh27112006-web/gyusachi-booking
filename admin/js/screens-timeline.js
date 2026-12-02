@@ -1,119 +1,262 @@
-// Màn hình "Timeline": mỗi bàn một dòng, trục ngang là giờ trong ngày. Nhìn một lượt biết bàn nào kín, bàn nào trống khung nào.
+// Màn hình "Timeline bàn" theo ngày: mỗi bàn một dòng trên trục thời gian, vạch giờ hiện tại và thao tác trực tiếp.
 (function () {
   'use strict';
   const { esc } = Admin;
   const R = Admin.res;
-  const PX = 1.15;            // số px mỗi phút (cuộn ngang trên màn nhỏ)
-  const OPEN = 10 * 60 + 30;  // 10:30
-  const CLOSE = 22 * 60;      // 22:00
 
-  const mins = (local) => Number(local.slice(11, 13)) * 60 + Number(local.slice(14, 16));
-  const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-  const nowMin = () => { const p = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' }); return Number(p.slice(0, 2)) * 60 + Number(p.slice(3, 5)); };
+  const START_MIN = 10 * 60 + 30; // 10:30
+  const END_MIN   = 22 * 60 + 15; // 22:15
+  const TOTAL_MIN = END_MIN - START_MIN;
+
+  const TABLES = [
+    { code: 'a1',   floor: 1, cap: 2 },
+    { code: 'a2',   floor: 1, cap: 4 },
+    { code: 'a3',   floor: 1, cap: 4 },
+    { code: 'a4',   floor: 1, cap: 4 },
+    { code: 'a5',   floor: 1, cap: 6 },
+    { code: 'a6',   floor: 1, cap: 6 },
+    { code: 'a7',   floor: 1, cap: 8 },
+    { code: 'vip1', floor: 2, cap: 8 },
+    { code: 'vip2', floor: 2, cap: 8 },
+    { code: 'b1',   floor: 2, cap: 6 },
+    { code: 'b2',   floor: 2, cap: 6 },
+    { code: 'b3',   floor: 2, cap: 6 },
+    { code: 'b4',   floor: 2, cap: 6 },
+    { code: 'b5',   floor: 2, cap: 6 },
+    { code: 'b6',   floor: 2, cap: 4 },
+    { code: 'b7',   floor: 2, cap: 4 },
+    { code: 'b8',   floor: 2, cap: 2 },
+    { code: 'b9',   floor: 2, cap: 2 },
+  ];
+
+  const ACTION_META = {
+    arrive:  { path: 'arrive',  label: 'Khách đã đến', cls: 'primary', confirm: null },
+    release: { path: 'release', label: 'Khách đã về', cls: 'primary', confirm: (r) => ({ title: 'Khách đã về thật chưa?', text: `Bàn ${r.tableCode.toUpperCase()} (${r.customerName}) sẽ được dọn rồi mở lại cho khách khác.`, yes: 'Khách đã về', danger: false }) },
+    no_show: { path: 'no-show', label: 'Không đến', cls: '', confirm: (r) => ({ title: 'Đánh dấu khách không đến?', text: `${r.customerName} (${r.customerPhone}) sẽ bị tăng số lần không đến và trả lại bàn ${r.tableCode.toUpperCase()}.`, yes: 'Không đến', danger: true }) },
+    cancel:  { path: 'cancel',  label: 'Hủy lượt', cls: 'danger-ghost', confirm: (r) => ({ title: 'Hủy lượt đặt này?', text: `Lượt ${r.bookingCode} của ${r.customerName} sẽ bị hủy và trả lại bàn ${r.tableCode.toUpperCase()}.`, yes: 'Hủy lượt đặt', danger: true }) },
+  };
+
+  function minsFromStart(localStr) {
+    const hh = Number(localStr.slice(11, 13));
+    const mm = Number(localStr.slice(14, 16));
+    return hh * 60 + mm - START_MIN;
+  }
+
+  function nowMinutesVn() {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(new Date());
+    const h = Number((parts.find((p) => p.type === 'hour') || {}).value || 0);
+    const m = Number((parts.find((p) => p.type === 'minute') || {}).value || 0);
+    return h * 60 + m - START_MIN;
+  }
+
+  function pct(val) {
+    return Math.max(0, Math.min(100, (val / TOTAL_MIN) * 100));
+  }
 
   Admin.screens.timeline = {
-    title: 'Timeline bàn', permission: 'reservation.view',
+    title: 'Timeline bàn',
+    permission: 'reservation.view',
     render(root) {
-      const st = { date: R.today(), list: [], tables: [], floor: 0, sel: null };
-      let dead = false; let timer = null; let seq = 0;
+      const st = { date: R.today(), floor: 0, list: [], selId: null };
+
       root.innerHTML = `
         <div class="toolbar">
           <div class="date-nav">
-            <button type="button" class="btn sm" data-d="-1" aria-label="Ngày trước">&lsaquo;</button>
+            <button type="button" class="btn sm" data-step="-1" aria-label="Ngày trước">&lsaquo;</button>
             <input type="date" id="tl-date" aria-label="Ngày" value="${st.date}">
-            <button type="button" class="btn sm" data-d="1" aria-label="Ngày sau">&rsaquo;</button>
-            <button type="button" class="btn sm" data-d="0">Hôm nay</button>
+            <button type="button" class="btn sm" data-step="1" aria-label="Ngày sau">&rsaquo;</button>
+            <button type="button" class="btn sm" data-step="0">Hôm nay</button>
           </div>
-          <span id="tl-floors"></span><span class="spacer"></span>
-          <span class="tl-legend"><i class="tl-wait"></i>Chờ khách <i class="tl-seated"></i>Đang dùng <i class="tl-done"></i>Đã về <i class="tl-noshow"></i>Không đến</span>
+          <div class="floor-tabs" id="tl-floors">
+            <button type="button" class="chip" data-f="0" aria-pressed="true">Tất cả (18 bàn)</button>
+            <button type="button" class="chip" data-f="1" aria-pressed="false">Tầng 1</button>
+            <button type="button" class="chip" data-f="2" aria-pressed="false">Tầng 2</button>
+          </div>
+          <span class="muted" id="tl-sum"></span>
         </div>
-        <div class="panel tl-panel"><div id="tl" class="tl-scroll" aria-live="polite"><p class="muted">Đang tải...</p></div></div>
-        <div class="panel" id="tl-detail" hidden></div>`;
-      const $ = (s) => root.querySelector(s);
 
-      async function load() {
-        const my = ++seq;
-        try {
-          const [list, slots] = await Promise.all([R.fetchList({ date: st.date }), Admin.api('GET', `/api/staff/slots?date=${st.date}`).catch(() => ({ slots: [] }))]);
-          let tables = st.tables;
-          if (slots.slots && slots.slots.length) {
-            const q = new URLSearchParams({ date: st.date, time: slots.slots[0], party: '1' });
-            tables = (await Admin.api('GET', `/api/staff/tables/map?${q}`)).tables;
-          }
-          if (my !== seq || dead) return;
-          st.list = list; st.tables = tables;
-        } catch (e) { if (!dead && my === seq) Admin.toast((e && e.message) || 'Không tải được timeline'); return; }
-        draw();
-      }
+        <ul class="legend tl-legend">
+          <li><span class="sw wait"></span>Chờ khách</li>
+          <li><span class="sw seated"></span>Đang dùng bàn</li>
+          <li><span class="sw done"></span>Đã về</li>
+          <li><span class="sw noshow"></span>Không đến</li>
+          <li><span class="sw cancel"></span>Đã hủy</li>
+          <li><span class="tl-now-sw"></span>Giờ hiện tại</li>
+        </ul>
 
-      function rowsFor() {
-        // Bàn lấy từ sơ đồ; bàn có lượt đặt nhưng không còn trong sơ đồ (đã tắt) vẫn hiện để không sót khách.
-        const map = new Map();
-        for (const t of st.tables) map.set(t.code, { code: t.code, floor: t.floor, capacity: t.capacity });
-        for (const r of st.list) if (!map.has(r.tableCode)) map.set(r.tableCode, { code: r.tableCode, floor: r.floor, capacity: null });
-        return [...map.values()].filter((t) => !st.floor || t.floor === st.floor)
-          .sort((a, b) => a.floor - b.floor || a.code.localeCompare(b.code, 'vi', { numeric: true }));
+        <div class="tl-grid-wrap">
+          <section class="panel tl-board-panel">
+            <div class="tl-scroll" id="tl-scroll"></div>
+          </section>
+          <aside class="panel side-detail tl-side" id="tl-detail">
+            <p class="muted">Bấm vào một thanh đặt bàn trên Timeline để xem chi tiết và cập nhật trạng thái.</p>
+          </aside>
+        </div>
+      `;
+
+      const $ = (sel) => root.querySelector(sel);
+
+      function renderDetail() {
+        const box = $('#tl-detail');
+        const r = st.list.find((x) => x.id === st.selId);
+        if (!r) {
+          box.innerHTML = '<p class="muted">Bấm vào một thanh đặt bàn trên Timeline để xem chi tiết và cập nhật trạng thái.</p>';
+          return;
+        }
+        const badge = R.statusOf(r);
+        const btns = Admin.can('reservation.update_status')
+          ? Object.keys(ACTION_META).filter((k) => r.actions && r.actions[k]).map((k) => {
+              const m = ACTION_META[k];
+              return `<button type="button" class="btn sm ${m.cls}" data-tl-act="${k}" data-id="${r.id}">${m.label}</button>`;
+            }).join('')
+          : '';
+
+        box.innerHTML = `
+          <h2>Bàn ${esc(r.tableCode.toUpperCase())} <small class="muted">(Tầng ${r.floor})</small></h2>
+          <p><span class="badge ${esc(badge.c)}">${esc(badge.t)}</span> · <strong>${esc(r.bookingCode)}</strong></p>
+          <div class="occ">
+            <p><strong>Khách hàng:</strong> ${esc(r.customerName)} (${esc(r.customerPhone)})</p>
+            <p><strong>Số khách:</strong> ${r.partySize} người · <strong>Kênh:</strong> ${esc(R.CHANNEL[r.channel] || r.channel)}</p>
+            <p><strong>Khung giờ:</strong> ${esc(r.start.slice(11))} – ${esc(r.end.slice(11))} (${esc(R.fmtDate(r.start.slice(0, 10)))})</p>
+            ${r.arrivedAt ? `<p><strong>Đã đến lúc:</strong> ${esc(r.arrivedAt.slice(11))}</p>` : ''}
+            ${r.releasedAt ? `<p><strong>Đã về lúc:</strong> ${esc(r.releasedAt.slice(11))}</p>` : ''}
+            ${r.note ? `<p><strong>Ghi chú:</strong> ${esc(r.note)}</p>` : ''}
+          </div>
+          ${btns ? `<div class="acts" style="margin-top:12px">${btns}</div>` : ''}
+        `;
       }
 
       function draw() {
-        const shown = st.list.filter((r) => r.status !== 'cancelled');
-        let lo = OPEN; let hi = CLOSE + 45;
-        for (const r of shown) { lo = Math.min(lo, mins(r.start)); hi = Math.max(hi, r.end.slice(0, 10) === r.start.slice(0, 10) ? mins(r.end) : 24 * 60); }
-        lo = Math.floor(lo / 60) * 60; hi = Math.ceil(hi / 60) * 60;
-        const W = (hi - lo) * PX;
-        const x = (m) => (m - lo) * PX;
+        const visibleTables = TABLES.filter((t) => st.floor === 0 || t.floor === st.floor);
+        const visibleIds = new Set(visibleTables.map((t) => t.code));
+        const dayBookings = st.list.filter((r) => visibleIds.has(r.tableCode));
+        $('#tl-sum').textContent = `${dayBookings.length} lượt đặt (${R.fmtDate(st.date)})`;
 
-        const fl = $('#tl-floors'); fl.textContent = '';
-        for (const f of [0, 1, 2]) {
-          const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.setAttribute('aria-pressed', String(f === st.floor));
-          b.textContent = f ? `Tầng ${f}` : 'Tất cả'; b.addEventListener('click', () => { st.floor = f; draw(); }); fl.appendChild(b);
+        // Mốc giờ mỗi 60 phút từ 11:00 đến 22:00
+        const hourTicks = [];
+        for (let h = 11; h <= 22; h += 1) {
+          const leftPct = pct(h * 60 - START_MIN);
+          hourTicks.push(`<span class="tl-tick" style="left:${leftPct.toFixed(2)}%">${String(h).padStart(2, '0')}:00</span>`);
         }
 
-        const rows = rowsFor();
-        if (rows.length === 0) { $('#tl').innerHTML = '<p class="empty">Chưa có dữ liệu bàn cho ngày này.</p>'; return; }
-        let head = ''; for (let m = lo; m <= hi; m += 60) head += `<span style="left:${x(m)}px">${hhmm(m)}</span>`;
-        const grid = []; for (let m = lo; m < hi; m += 60) grid.push(`<b style="left:${x(m)}px"></b>`);
-        const isToday = st.date === R.today();
-        const nowLine = isToday && nowMin() >= lo && nowMin() <= hi ? `<u class="tl-now" style="left:${x(nowMin())}px" title="Bây giờ ${hhmm(nowMin())}"></u>` : '';
-        // Vùng ngoài giờ mở cửa/đóng cửa tô xám nhẹ.
-        const off = `<s style="left:0;width:${Math.max(0, x(OPEN))}px"></s><s style="left:${x(CLOSE)}px;width:${Math.max(0, W - x(CLOSE))}px"></s>`;
+        const nowOff = nowMinutesVn();
+        const showNow = st.date === R.today() && nowOff >= 0 && nowOff <= TOTAL_MIN;
+        const nowLineHtml = showNow ? `<div class="tl-now-line" style="left:${pct(nowOff).toFixed(2)}%" title="Giờ hiện tại"></div>` : '';
 
-        const lines = rows.map((t) => {
-          const mine = shown.filter((r) => r.tableCode === t.code);
-          const bars = mine.map((r) => {
-            const a = mins(r.start); const e = r.end.slice(0, 10) === r.start.slice(0, 10) ? mins(r.end) : 24 * 60;
-            const s = R.statusOf(r);
-            return `<button type="button" class="tl-bar tl-${s.c}${st.sel === r.id ? ' on' : ''}" data-id="${r.id}" style="left:${x(a)}px;width:${Math.max(24, (e - a) * PX)}px" title="${esc(r.customerName)} · ${r.partySize} khách · ${esc(r.start.slice(11))}-${esc(r.end.slice(11))} · ${esc(s.t)}"><strong>${esc(r.start.slice(11))}</strong> ${esc(r.customerName)} · ${r.partySize}</button>`;
+        const rowsHtml = visibleTables.map((tb) => {
+          const items = st.list.filter((r) => r.tableCode === tb.code);
+          const barsHtml = items.map((r) => {
+            const sOff = minsFromStart(r.start);
+            const eOff = minsFromStart(r.end);
+            const left = pct(sOff);
+            const right = pct(eOff);
+            const width = Math.max(2.2, right - left);
+            const stInfo = R.statusOf(r);
+            const activeCls = st.selId === r.id ? ' sel' : '';
+            const tip = `${r.start.slice(11)}–${r.end.slice(11)} · ${r.customerName} (${r.partySize} khách) · ${stInfo.t}`;
+            return `<button type="button" class="tl-bar ${esc(stInfo.c)}${activeCls}" style="left:${left.toFixed(2)}%;width:${width.toFixed(2)}%" data-res-id="${r.id}" title="${esc(tip)}">
+              <span>${esc(r.start.slice(11))} ${esc(r.customerName)} (${r.partySize})</span>
+            </button>`;
           }).join('');
-          return `<div class="tl-row"><div class="tl-name"><strong>${esc(t.code.toUpperCase())}</strong><small>T${t.floor}${t.capacity ? ` · ${t.capacity} chỗ` : ''}</small></div><div class="tl-lane" style="width:${W}px">${off}${grid.join('')}${nowLine}${bars}</div></div>`;
+
+          return `
+            <div class="tl-row">
+              <div class="tl-label">
+                <strong>${esc(tb.code.toUpperCase())}</strong>
+                <small>T${tb.floor} · ${tb.cap}c</small>
+              </div>
+              <div class="tl-track">
+                ${barsHtml}
+                ${nowLineHtml}
+              </div>
+            </div>
+          `;
         }).join('');
-        $('#tl').innerHTML = `<div class="tl-inner" style="min-width:${W + 92}px"><div class="tl-row tl-headrow"><div class="tl-name"></div><div class="tl-lane tl-head" style="width:${W}px">${head}</div></div>${lines}</div>`;
-        $('#tl').querySelectorAll('.tl-bar').forEach((b) => b.addEventListener('click', () => { st.sel = Number(b.dataset.id); draw(); }));
-        detail();
-        if (isToday && !st.scrolled) { const sc = $('#tl'); sc.scrollLeft = Math.max(0, x(nowMin()) - 160); st.scrolled = true; }
+
+        $('#tl-scroll').innerHTML = `
+          <div class="tl-canvas">
+            <div class="tl-header-row">
+              <div class="tl-label tl-corner">Bàn</div>
+              <div class="tl-axis">${hourTicks.join('')}</div>
+            </div>
+            <div class="tl-body">${rowsHtml}</div>
+          </div>
+        `;
+        renderDetail();
       }
 
-      function detail() {
-        const box = $('#tl-detail'); const r = st.list.find((x) => x.id === st.sel);
-        if (!r) { box.hidden = true; return; }
-        const s = R.statusOf(r);
-        box.hidden = false;
-        box.innerHTML = `<div class="panel-head"><h2>${esc(r.customerName)} <small>${esc(r.bookingCode)}</small></h2><span class="badge ${s.c}">${esc(s.t)}</span></div>
-          <p>Bàn <strong>${esc(r.tableCode.toUpperCase())}</strong> (tầng ${r.floor}) · ${esc(r.start.slice(11))} đến ${esc(r.end.slice(11))} · ${r.partySize} khách · ${esc(r.customerPhone)} · ${esc((R.CHANNEL[r.channel]) || r.channel)}</p>
-          ${r.note ? `<p class="hint">Ghi chú: ${esc(r.note)}</p>` : ''}
-          <div class="acts">${R.actionButtons(r)}</div>`;
+      let dead = false;
+      async function load() {
+        try {
+          st.list = await R.fetchList({ date: st.date });
+          if (!dead) draw();
+        } catch (e) {
+          if (!dead) Admin.toast((e && e.message) || 'Không tải được dữ liệu Timeline');
+        }
       }
 
-      R.bindActions(root, (id) => st.list.find((r) => r.id === id), load);
-      root.querySelectorAll('[data-d]').forEach((b) => b.addEventListener('click', () => {
-        const n = Number(b.dataset.d); st.date = n === 0 ? R.today() : R.addDays(st.date, n);
-        $('#tl-date').value = st.date; st.sel = null; st.scrolled = false; load();
-      }));
-      $('#tl-date').addEventListener('change', (e) => { if (e.target.value) { st.date = e.target.value; st.sel = null; st.scrolled = false; load(); } });
+      root.querySelectorAll('[data-step]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const step = Number(b.dataset.step);
+          st.date = step === 0 ? R.today() : R.addDays(st.date, step);
+          $('#tl-date').value = st.date;
+          st.selId = null;
+          load();
+        });
+      });
 
-      load(); timer = setInterval(() => { if (!document.hidden) load(); }, 60000);
-      const off = window.GSLive ? GSLive.on(() => load()) : () => {};
-      return { destroy() { dead = true; off(); clearInterval(timer); } };
+      $('#tl-date').addEventListener('change', (e) => {
+        if (!e.target.value) return;
+        st.date = e.target.value;
+        st.selId = null;
+        load();
+      });
+
+      root.querySelectorAll('#tl-floors [data-f]').forEach((b) => {
+        b.addEventListener('click', () => {
+          st.floor = Number(b.dataset.f);
+          root.querySelectorAll('#tl-floors [data-f]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+          draw();
+        });
+      });
+
+      $('#tl-scroll').addEventListener('click', (ev) => {
+        const bar = ev.target.closest('[data-res-id]');
+        if (!bar) return;
+        st.selId = Number(bar.dataset.resId);
+        draw();
+      });
+
+      $('#tl-detail').addEventListener('click', async (ev) => {
+        const btn = ev.target.closest('[data-tl-act]');
+        if (!btn || btn.disabled) return;
+        const actKey = btn.dataset.tlAct;
+        const r = st.list.find((x) => x.id === Number(btn.dataset.id));
+        if (!r || !ACTION_META[actKey]) return;
+        const meta = ACTION_META[actKey];
+        if (meta.confirm) {
+          const cfg = meta.confirm(r);
+          if (!(await Admin.confirm(cfg.title, cfg.text, cfg.yes, cfg.danger))) return;
+        }
+        btn.disabled = true;
+        try {
+          await Admin.api('POST', `/api/staff/reservations/${r.id}/${meta.path}`);
+          Admin.toast(`${meta.label}: ${r.tableCode.toUpperCase()} (${r.customerName})`, true);
+          await load();
+        } catch (e) {
+          Admin.toast((e && e.message) || 'Không cập nhật được trạng thái');
+          btn.disabled = false;
+        }
+      });
+
+      load();
+      const timer = setInterval(() => { if (!document.hidden) load(); }, 30000);
+      return { destroy() { dead = true; clearInterval(timer); } };
     },
   };
 })();

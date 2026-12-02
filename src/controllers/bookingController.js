@@ -42,22 +42,11 @@ async function tableMap(req, res, next) {
   } catch (err) { next(err); }
 }
 
-async function assertNotInMaintenance(settings, isLookup) {
-  if (settings.maintenance_mode !== 'true') return;
-  if (isLookup && settings.maintenance_allow_lookup !== 'false') return;
-  throw new AppError(
-    503,
-    `${settings.maintenance_message || 'Hệ thống đang bảo trì.'} Vui lòng gọi hotline ${settings.hotline}.`,
-    'MAINTENANCE_MODE'
-  );
-}
-
 // POST /api/locks : giữ bàn 5 phút khi khách chọn bàn.
 async function createLock(req, res, next) {
   try {
     const b = body(req);
     const { settings, party, start, holdMinutes } = await parseSlot(b.date, b.time, b.party);
-    await assertNotInMaintenance(settings, false);
     const tableId = rules.validateId(b.tableId);
     const token = rules.isUuid(b.lockToken) ? b.lockToken : null;
     const lock = await tableService.acquireLock({
@@ -80,8 +69,7 @@ async function releaseLock(req, res, next) {
 async function createPublic(req, res, next) {
   try {
     const b = body(req);
-    const { settings, party, start, holdMinutes } = await parseSlot(b.date, b.time, b.party);
-    await assertNotInMaintenance(settings, false);
+    const { party, start, holdMinutes } = await parseSlot(b.date, b.time, b.party);
     if (!rules.isUuid(b.lockToken)) throw new AppError(410, 'Hết thời gian giữ bàn. Vui lòng chọn lại bàn', 'LOCK_EXPIRED');
     const reservation = await reservationService.create({
       source: 'website',
@@ -101,7 +89,6 @@ async function createPublic(req, res, next) {
 // POST /api/reservations/lookup  { phone, code }
 async function lookup(req, res, next) {
   try {
-    await assertNotInMaintenance(await getSettings(), true);
     const b = body(req);
     res.json(await reservationService.lookup(rules.normalizePhone(b.phone), normalizeCode(b.code)));
   } catch (err) { next(err); }
@@ -110,7 +97,6 @@ async function lookup(req, res, next) {
 // POST /api/reservations/cancel  { phone, code }
 async function cancel(req, res, next) {
   try {
-    await assertNotInMaintenance(await getSettings(), true);
     const b = body(req);
     res.json(await reservationService.cancelByCustomer(rules.normalizePhone(b.phone), normalizeCode(b.code)));
   } catch (err) { next(err); }
@@ -215,8 +201,21 @@ async function staffAction(req, res, next) {
   } catch (err) { next(err); }
 }
 
+// PATCH /api/staff/reservations/:id  { tableId?, date?, time?, party? }
+async function staffUpdate(req, res, next) {
+  try {
+    const b = body(req);
+    const input = {};
+    if (b.tableId !== undefined) input.tableId = rules.validateId(b.tableId);
+    if (b.date !== undefined) input.date = String(b.date);
+    if (b.time !== undefined) input.time = String(b.time);
+    if (b.party !== undefined) input.party = b.party;
+    res.json(await staffRes.modify(rules.validateId(req.params.id, 'lượt đặt'), input, req.user));
+  } catch (err) { next(err); }
+}
+
 module.exports = {
-  staffList, staffGet, staffAction,
+  staffList, staffGet, staffAction, staffUpdate,
   availability, tableMap, createLock, releaseLock, createPublic, lookup, cancel,
   staffTableMap, staffCreate, staffSlots,
 };

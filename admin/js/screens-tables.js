@@ -193,7 +193,7 @@
         <p class="sum" id="sum" aria-live="polite"></p>
         <div class="tables-layout">
           <section class="panel"><div class="floor-tabs" id="tabs"></div><div class="aplan" id="plan" role="group" aria-label="Sơ đồ bàn"></div>
-            <ul class="legend"><li><i class="sw free"></i>Trống</li><li><i class="sw wait"></i>Đã đặt, chờ khách</li><li><i class="sw seated"></i>Đang dùng bàn</li><li><i class="sw cleaning"></i>Đang dọn bàn</li><li><i class="sw taken"></i>Khách đang giữ bàn trên website</li></ul></section>
+            <ul class="legend"><li><i class="sw free"></i>Trống</li><li><i class="sw wait"></i>Đã đặt, chờ khách</li><li><i class="sw seated"></i>Đang dùng bàn</li><li><i class="sw taken"></i>Khách đang giữ bàn trên website</li></ul></section>
           <section class="panel side-detail" id="detail" aria-live="polite"><p class="muted">Bấm vào một bàn để xem chi tiết.</p></section>
         </div>`;
       const $ = (s) => root.querySelector(s);
@@ -209,9 +209,7 @@
         if (tb.selectable) return 'free';
         const o = occupant(tb);
         if (!o) return 'taken';
-        if (o.arrivedAt && o.status === 'confirmed') return 'seated';
-        if (o.status === 'completed') return 'cleaning';
-        return 'wait';
+        return o.arrivedAt && o.status === 'confirmed' ? 'seated' : o.status === 'completed' ? 'taken' : 'wait';
       };
 
       async function load(full) {
@@ -236,7 +234,7 @@
         $('#sum').textContent = `${R.fmtDate(st.date)} lúc ${st.time}: ${free}/${n} bàn còn trống.`;
         floorTabs($('#tabs'), st.tables, st.floor, (list) => `${list.filter((x) => x.selectable).length} trống`, (f) => { st.floor = f; draw(); });
         drawPlan(plan, st.tables, st.floor, (tb) => (st.sel === tb.id ? `${stateOf(tb)} sel` : stateOf(tb)),
-          (s) => ({ free: 'trống', wait: 'đã đặt, chờ khách', seated: 'đang dùng bàn', cleaning: 'đang dọn bàn', taken: 'đang bị giữ' }[s.split(' ')[0]] || ''),
+          (s) => ({ free: 'trống', wait: 'đã đặt, chờ khách', seated: 'đang dùng bàn', taken: 'đang bị giữ' }[s.split(' ')[0]] || ''),
           (tb) => { st.sel = tb.id; draw(); });
         drawDetail();
       }
@@ -253,12 +251,6 @@
         }
         const o = occupant(tb);
         if (!o) { box.innerHTML = `${head}<p>Bàn đang được một khách giữ trên website (tối đa 5 phút khi đang điền thông tin).</p>`; return; }
-        if (o.status === 'completed') {
-          box.innerHTML = `${head}<div class="occ"><span class="badge done">Đang dọn bàn</span>
-            <p>Khách <strong>${esc(o.customerName)}</strong> đã ra về lúc ${esc((o.releasedAt || '').slice(11))}.</p>
-            <p class="muted">Bàn đang trong thời gian vệ sinh, sẵn sàng đón lượt tiếp theo từ <strong>${esc(o.end.slice(11))}</strong>.</p></div>`;
-          return;
-        }
         const s = R.statusOf(o);
         box.innerHTML = `${head}<div class="occ"><span class="badge ${s.c}">${s.t}</span>
           <p><strong>${esc(o.customerName)}</strong><br>${esc(o.customerPhone)}${o.noShowCount > 0 ? ` <span class="ns">không đến ${o.noShowCount} lần</span>` : ''}</p>

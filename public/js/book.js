@@ -150,7 +150,6 @@
     }
     FloorPlan.render(plan, state.tables, state.floor, {
       cls: 'tbl', stateOf,
-      capText: (tb) => t('seatsOf', { n: tb.capacity }),
       label: (st, tb) => (st === 'off' ? t(tb.reason === 'too_small' ? 'stSmall' : 'stNotOffered') : t(STATE_TEXT[st])),
       disabled: (st) => st === 'taken' || st === 'off',
       onPick: (tb) => onTable(tb),
@@ -188,7 +187,6 @@
 
   function startCountdown() {
     clearInterval(countdownTimer);
-    document.body.classList.add('has-hold');
     const tick = () => {
       if (!state.lock) return;
       const left = Math.max(0, Math.round((state.lock.deadline - Date.now()) / 1000));
@@ -203,7 +201,7 @@
 
   // Bỏ khóa trên giao diện (không gọi máy chủ): khóa đã hết hạn hoặc đã bị dọn.
   function dropLock() {
-    state.lock = null; clearInterval(countdownTimer); document.body.classList.remove('has-hold'); $('hold-bar').classList.remove('on'); showForm(false); renderMap();
+    state.lock = null; clearInterval(countdownTimer); $('hold-bar').classList.remove('on'); showForm(false); renderMap();
   }
   // Nhả khóa chủ động: gọi máy chủ để bàn trống ngay cho khách khác.
   function releaseLock() {
@@ -245,29 +243,8 @@
   }
 
   function showDone(r, name, phone) {
-    document.body.classList.remove('has-hold');
     $('flow').hidden = true; $('done').hidden = false;
     $('done-code').textContent = r.bookingCode;
-
-    try { localStorage.setItem('gyu_last_booking', JSON.stringify({ code: r.bookingCode, phone })); } catch (e) { /* bỏ qua */ }
-
-    const codeBox = $('done-code').parentElement;
-    let copyBtn = $('copy-code-btn');
-    if (!copyBtn) {
-      copyBtn = document.createElement('button');
-      copyBtn.type = 'button'; copyBtn.id = 'copy-code-btn'; copyBtn.className = 'btn ghost';
-      copyBtn.style.cssText = 'min-height:36px;padding:0 16px;font-size:13px;margin-top:10px';
-      codeBox.appendChild(copyBtn);
-    }
-    const isEn = window.I18N && I18N.lang === 'en';
-    copyBtn.textContent = isEn ? 'Copy code' : 'Sao chép mã';
-    copyBtn.onclick = async () => {
-      try {
-        await navigator.clipboard.writeText(r.bookingCode);
-        copyBtn.textContent = isEn ? 'Copied!' : 'Đã sao chép!';
-        setTimeout(() => { copyBtn.textContent = isEn ? 'Copy code' : 'Sao chép mã'; }, 2000);
-      } catch (e) { /* bỏ qua */ }
-    };
     const rows = [
       ['rName', r.customerName || name], ['rPhone', phone],
       ['rWhen', t('rWhenVal', { from: r.start.slice(11), to: r.end.slice(11), date: `${r.start.slice(8, 10)}/${r.start.slice(5, 7)}/${r.start.slice(0, 4)}` })],
@@ -297,13 +274,7 @@
     $('party-plus').addEventListener('click', () => changeParty(1));
     $('form').addEventListener('submit', submit);
     $('book-again').addEventListener('click', () => location.reload());
-    rerenderAll();
-    await loadSlots();
-    if (!state.slots.some((s) => s.available > 0) && state.settings.bookingWindowDays >= 1) {
-      state.date = addDays(vnToday(), 1);
-      renderDates();
-      await loadSlots();
-    }
+    rerenderAll(); loadSlots();
     // Rời trang khi đang giữ bàn: nhả ngay để khách khác đặt được.
     window.addEventListener('pagehide', () => {
       if (state.lock && !state.done) fetch(`/api/locks/${state.token}`, { method: 'DELETE', keepalive: true }).catch(() => {});

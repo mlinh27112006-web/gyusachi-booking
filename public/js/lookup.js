@@ -92,13 +92,6 @@
     $('cancel-keep').addEventListener('click', () => { $('cancel-ask').hidden = true; $('result-actions').hidden = false; $('cancel-btn').focus(); });
     $('cancel-yes').addEventListener('click', doCancel);
     $('again').addEventListener('click', () => { current = null; $('l-code').value = ''; render(); $('l-phone').focus(); });
-    try {
-      const saved = JSON.parse(localStorage.getItem('gyu_last_booking') || 'null');
-      if (saved && saved.code && saved.phone) {
-        $('l-phone').value = saved.phone;
-        $('l-code').value = formatCode(saved.code);
-      }
-    } catch (e) { /* bỏ qua */ }
     render();
   }
   init();

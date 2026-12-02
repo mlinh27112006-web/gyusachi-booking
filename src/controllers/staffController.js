@@ -53,15 +53,4 @@ const listAudit = wrap(async (req, res) => {
   }));
 });
 
-const getMaintenance = wrap(async (req, res) => {
-  res.json(await staffService.getMaintenance());
-});
-
-const updateMaintenance = wrap(async (req, res) => {
-  res.json(await staffService.updateMaintenance(req.user, body(req)));
-});
-
-module.exports = {
-  listMembers, listRoles, createMember, updateMember, resetPassword, changeOwnPassword, listAudit,
-  getMaintenance, updateMaintenance,
-};
+module.exports = { listMembers, listRoles, createMember, updateMember, resetPassword, changeOwnPassword, listAudit };

@@ -3,31 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Đặt bàn online | Gyu Sachi Yakiniku Đà Nẵng</title>
+  <title>Đặt bàn | Gyu Sachi Yakiniku</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Noto+Serif+JP:wght@600;700&display=swap" rel="stylesheet">
-  <meta name="description" content="Đặt bàn Gyu Sachi Yakiniku trực tuyến: chọn ngày, giờ, số khách, giữ bàn ngay và nhận mã đặt bàn.">
-  <meta name="theme-color" content="#120606">
-  <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="icon" href="/img/icon-192.png" type="image/png">
-  <link rel="apple-touch-icon" href="/img/icon-192.png">
-  <link rel="canonical" href="https://gyusachi-booking.onrender.com/book.html">
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Gyu Sachi Yakiniku">
-  <meta property="og:title" content="Đặt bàn online | Gyu Sachi Yakiniku Đà Nẵng">
-  <meta property="og:description" content="Đặt bàn Gyu Sachi Yakiniku trực tuyến: chọn ngày, giờ, số khách, giữ bàn ngay và nhận mã đặt bàn.">
-  <meta property="og:url" content="https://gyusachi-booking.onrender.com/book.html">
-  <meta property="og:image" content="https://gyusachi-booking.onrender.com/img/b1.jpg">
-  <meta property="og:locale" content="vi_VN">
-  <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="/css/site.css">
   <link rel="stylesheet" href="/css/floorplan.css">
 </head>
 <body>
   <header class="top">
     <a class="brand" href="/">
-      <img class="brand-logo" src="/img/logo.webp" alt="" width="52" height="44"><span class="brand-name">GYU SACHI</span>
+      <img class="brand-logo" src="/img/logo.png" alt="" width="52" height="44"><span class="brand-name">GYU SACHI</span>
       <span class="brand-sub" data-i18n="brandSub">Yakiniku Đà Nẵng</span>
     </a>
     <nav class="nav" aria-label="Menu">
@@ -44,7 +30,6 @@
   </header>
 
   <main class="page" id="app">
-    <noscript><p class="notice">Trang này cần bật JavaScript để hiện giờ trống và sơ đồ bàn. Bạn có thể gọi hotline <a href="tel:0934971972">0934 971 972</a> để đặt bàn. / This page needs JavaScript to show open times and the floor plan. You can call <a href="tel:0934971972">0934 971 972</a> to book.</p></noscript>
     <div id="flow">
       <div class="page-head">
         <h1 data-i18n="bookTitle">Đặt bàn</h1>
@@ -60,15 +45,14 @@
 
             <span class="field-label" id="lbl-party" data-i18n="party"></span>
             <div class="stepper" role="group" aria-labelledby="lbl-party">
-              <button type="button" id="party-minus" data-i18n-aria="partyMinus" aria-label="Giảm số khách">&minus;</button>
+              <button type="button" id="party-minus" aria-label="-">&minus;</button>
               <output id="party-out" aria-live="polite"></output>
-              <button type="button" id="party-plus" data-i18n-aria="partyPlus" aria-label="Tăng số khách">+</button>
+              <button type="button" id="party-plus" aria-label="+">+</button>
             </div>
             <p class="notice" id="big-group" hidden></p>
 
             <span class="field-label" id="lbl-time" data-i18n="time"></span>
             <div id="slots" role="group" aria-labelledby="lbl-time"></div>
-            <p class="notice" id="kitchen-note" data-i18n="kitchenNote"></p>
           </section>
         </div>
 
@@ -99,7 +83,6 @@
                 <label for="f-phone" data-i18n="phone"></label>
                 <input id="f-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" required>
                 <p class="err" id="e-phone" role="alert"></p>
-                <p class="hint" data-i18n="privacyNote"></p>
               </div>
               <div class="fld">
                 <label for="f-note" data-i18n="note"></label>
@@ -123,7 +106,6 @@
       <div class="code-box"><small data-i18n="doneCode"></small><output id="done-code"></output></div>
       <dl class="recap" id="recap"></dl>
       <p class="empty" data-i18n="holdNote"></p>
-      <p class="empty" data-i18n="kitchenNote"></p>
       <div class="btn-row">
         <a class="btn ghost" href="/lookup.html" data-i18n="lookupLink"></a>
         <button class="btn" type="button" id="book-again" data-i18n="bookAgain"></button>
@@ -136,11 +118,7 @@
 
   <script src="/js/i18n.js"></script>
   <script src="/js/floorplan.js"></script>
-  <script src="/js/live.js"></script>
   <script src="/js/book.js"></script>
-  <script src="/js/ics.js"></script>
-  <script src="/js/save-code.js"></script>
   <script src="/js/footer.js"></script>
-  <script src="/js/pwa.js" defer></script>
 </body>
 </html>

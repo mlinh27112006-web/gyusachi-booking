@@ -2,7 +2,6 @@ const express = require('express');
 const bot = require('../services/botService');
 const fb = require('../services/facebookService');
 const { AppError } = require('../errors');
-const { getSettings } = require('../settings');
 
 const router = express.Router();
 
@@ -27,13 +26,6 @@ router.post('/chat', async (req, res, next) => {
     const sid = String(b.sessionId || '');
     if (!/^[a-z0-9-]{8,64}$/i.test(sid)) throw new AppError(400, 'Phiên chat không hợp lệ', 'INVALID_SESSION');
     if (!text || text.length > 300) throw new AppError(400, 'Tin nhắn từ 1 đến 300 ký tự', 'INVALID_TEXT');
-    const st = await getSettings();
-    if (st.maintenance_mode === 'true') {
-      return res.json({
-        reply: `Dạ hiện tại website Gyu Sachi đang bảo trì nâng cấp hệ thống (${st.maintenance_title}). Anh/chị vui lòng gọi trực tiếp hotline ${st.hotline} để nhân viên hỗ trợ giữ bàn ngay ạ!`,
-        bookingCode: null,
-      });
-    }
     const r = await bot.handle(`web:${sid}`, text, { channel: 'website' });
     if (r) return res.json({ reply: r.text, bookingCode: r.bookingCode || null });
     const k = await fb.findReply(text);

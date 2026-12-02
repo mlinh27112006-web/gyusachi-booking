@@ -7,12 +7,9 @@ const LOCAL = "'Asia/Ho_Chi_Minh'";
 const STATUSES = ['confirmed', 'completed', 'no_show', 'cancelled'];
 const CHANNELS = ['website', 'hotline', 'fanpage'];
 
-// Cột reminder_result do reminderService tạo; bảo đảm đã có trước khi truy vấn.
-const ensureCols = () => require('./reminderService').ensureSchema();
-
 const SELECT_SQL = `
   SELECT r.id, r.booking_code, r.status, r.channel, r.party_size, r.note, r.table_id,
-         r.start_time, r.end_time, r.arrived_at, r.released_at, r.reminder_result,
+         r.start_time, r.end_time, r.arrived_at, r.released_at,
          c.full_name AS customer_name, c.phone AS customer_phone, c.no_show_count,
          t.code AS table_code, t.floor,
          s.full_name AS created_by_name,
@@ -40,7 +37,6 @@ function allowedActions(row, nowMs, settings) {
     release: confirmed && arrived,
     no_show: confirmed && !arrived && nowMs >= start,
     cancel: confirmed && !arrived,
-    // Sửa (đổi bàn, giờ, số khách): lượt còn hiệu lực, khách chưa đến và chưa hết giờ giữ bàn.
     edit: confirmed && !arrived && nowMs < end,
   };
 }
@@ -54,7 +50,6 @@ function toDto(row, nowMs, settings) {
     customerName: row.customer_name,
     customerPhone: row.customer_phone,
     noShowCount: row.no_show_count,
-    reminder: row.reminder_result || null,
     tableId: row.table_id,
     tableCode: row.table_code,
     floor: row.floor,
@@ -78,7 +73,6 @@ const MESSAGES = {
 
 // Danh sách đặt bàn theo ngày (mặc định hôm nay), lọc theo trạng thái, kênh, từ khóa.
 async function list({ date, status, channel, q }) {
-  await ensureCols();
   const settings = await getSettings();
   const params = [date];
   let where = `r.start_time >= ($1::date::timestamp AT TIME ZONE ${LOCAL})
@@ -95,7 +89,6 @@ async function list({ date, status, channel, q }) {
 }
 
 async function transition(id, action, user) {
-  await ensureCols();
   const settings = await getSettings();
   return db.withTransaction(async (client) => {
     const found = await client.query(`${SELECT_SQL} WHERE r.id = $1 FOR UPDATE OF r`, [id]);
@@ -109,19 +102,13 @@ async function transition(id, action, user) {
     if (action === 'arrive') {
       await client.query('UPDATE reservations SET arrived_at = now() WHERE id = $1', [id]);
     } else if (action === 'release') {
-      // Bàn mở lại cho khách mới sau (giờ về + thời gian dọn bàn), dù khách về sớm, đúng giờ hay muộn hơn giờ giữ bàn.
-      // Nếu khách ở quá giờ mà đã có lượt khác đặt ngay sau trên cùng bàn, chỉ kéo dài đến đầu lượt đó (không đè lên lượt kế tiếp).
-      // Không ngắn hơn 1 phút sau giờ hẹn.
+      // Bàn mở lại cho khách mới sau (giờ về + thời gian dọn bàn). Không ngắn hơn 1 phút sau giờ hẹn.
       await client.query(
-        `UPDATE reservations r
+        `UPDATE reservations
             SET status = 'completed', released_at = now(),
-                end_time = GREATEST(r.start_time + interval '1 minute',
-                                    LEAST(now() + make_interval(mins => $2::int),
-                                          COALESCE((SELECT min(o.start_time) FROM reservations o
-                                                     WHERE o.table_id = r.table_id AND o.id <> r.id
-                                                       AND (o.status = 'confirmed' OR o.released_at IS NOT NULL)
-                                                       AND o.start_time >= r.end_time), 'infinity'::timestamptz)))
-          WHERE r.id = $1`,
+                end_time = GREATEST(start_time + interval '1 minute',
+                                    LEAST(end_time, now() + make_interval(mins => $2::int)))
+          WHERE id = $1`,
         [id, settings.cleanup_minutes]
       );
     } else {
@@ -140,10 +127,16 @@ async function transition(id, action, user) {
   });
 }
 
-// Sửa lượt đặt: đổi bàn, ngày giờ, số khách (chỉ khi lượt còn chờ khách). Mọi thay đổi chạy trong MỘT giao dịch, vẫn qua
-// khóa theo bàn, kiểm tra khóa mềm của khách web và ràng buộc EXCLUDE của cơ sở dữ liệu (chốt chặn cuối cùng chống trùng bàn).
+async function get(id) {
+  const settings = await getSettings();
+  const { rows } = await db.query(`${SELECT_SQL} WHERE r.id = $1`, [id]);
+  if (rows.length === 0) throw new AppError(404, 'Không tìm thấy lượt đặt', 'NOT_FOUND');
+  return toDto(rows[0], Date.now(), settings);
+}
+
+
+// Sửa lượt đặt: đổi bàn, ngày giờ, số khách (chỉ khi lượt còn chờ khách).
 async function modify(id, input, user) {
-  await ensureCols();
   const [settings, hours] = await Promise.all([getSettings(), getOpeningHours()]);
   return db.withTransaction(async (client) => {
     const found = await client.query(`${SELECT_SQL} WHERE r.id = $1 FOR UPDATE OF r`, [id]);
@@ -154,20 +147,24 @@ async function modify(id, input, user) {
       throw new AppError(409, 'Chỉ sửa được lượt đang chờ khách (chưa đến, chưa hủy và chưa hết giờ giữ bàn)', 'NOT_ALLOWED');
     }
 
-    const curDate = row.start_local.slice(0, 10); const curTime = row.start_local.slice(11, 16);
+    const curDate = row.start_local.slice(0, 10);
+    const curTime = row.start_local.slice(11, 16);
     const date = input.date === undefined ? curDate : input.date;
     const time = input.time === undefined ? curTime : input.time;
     const party = input.party === undefined ? row.party_size : Number(input.party);
     const tableId = input.tableId === undefined ? row.table_id : input.tableId;
     if (!rules.isValidDate(date)) throw new AppError(400, 'Ngày không hợp lệ', 'INVALID_DATE');
     if (rules.parseTime(time) === null) throw new AppError(400, 'Giờ không hợp lệ', 'INVALID_TIME');
-    if (!Number.isInteger(party) || party < 1 || party > 8) throw new AppError(400, 'Số khách phải từ 1 đến 8. Nhóm đông hơn cần xử lý riêng (ghép bàn) ngoài hệ thống', 'INVALID_PARTY');
+    if (!Number.isInteger(party) || party < 1 || party > 8) {
+      throw new AppError(400, 'Số khách phải từ 1 đến 8. Nhóm đông hơn cần xử lý riêng (ghép bàn) ngoài hệ thống', 'INVALID_PARTY');
+    }
 
     const timeChanged = date !== curDate || time !== curTime;
     const tableChanged = tableId !== row.table_id;
-    if (!timeChanged && !tableChanged && party === row.party_size) throw new AppError(400, 'Chưa có thay đổi nào để lưu', 'NO_CHANGE');
+    if (!timeChanged && !tableChanged && party === row.party_size) {
+      throw new AppError(400, 'Chưa có thay đổi nào để lưu', 'NO_CHANGE');
+    }
 
-    // Giờ mới phải là giờ nhận khách hợp lệ (đúng ca, chưa qua, không trùng lịch đóng cửa). Giữ nguyên giờ thì không kiểm lại.
     const start = timeChanged ? rules.validateSlot(date, time, settings, hours) : `${date} ${time}:00+07`;
 
     const tb = (await client.query('SELECT id, code, capacity, is_active FROM dining_tables WHERE id = $1', [tableId])).rows[0];
@@ -177,7 +174,6 @@ async function modify(id, input, user) {
       throw new AppError(400, `Bàn ${tb.code.toUpperCase()} chỉ có ${tb.capacity} chỗ, không đủ cho ${party} khách`, 'PARTY_TOO_LARGE');
     }
 
-    // Khóa theo từng bàn (cùng khóa với lúc tạo đặt bàn), theo thứ tự id để hai lượt sửa chéo nhau không bị kẹt.
     for (const t of [...new Set([row.table_id, tableId])].sort((a, b) => a - b)) {
       await client.query('SELECT pg_advisory_xact_lock(1001, $1::int)', [t]);
     }
@@ -185,8 +181,11 @@ async function modify(id, input, user) {
       const held = await client.query(
         `SELECT 1 FROM table_locks WHERE table_id = $3 AND expires_at > now()
             AND during && tstzrange($1::timestamptz, $1::timestamptz + make_interval(mins => $2::int), '[)')`,
-        [start, settings.hold_minutes, tableId]);
-      if (held.rowCount > 0) throw new AppError(409, 'Bàn này đang được khách khác giữ chỗ. Vui lòng chọn bàn khác hoặc thử lại sau ít phút', 'TABLE_HELD');
+        [start, settings.hold_minutes, tableId]
+      );
+      if (held.rowCount > 0) {
+        throw new AppError(409, 'Bàn này đang được khách khác giữ chỗ. Vui lòng chọn bàn khác hoặc thử lại sau ít phút', 'TABLE_HELD');
+      }
     }
 
     try {
@@ -195,9 +194,12 @@ async function modify(id, input, user) {
                 start_time = $4::timestamptz,
                 end_time = CASE WHEN $5::boolean THEN $4::timestamptz + make_interval(mins => $6::int) ELSE end_time END
           WHERE id = $1`,
-        [id, tableId, party, start, timeChanged, settings.hold_minutes]);
+        [id, tableId, party, start, timeChanged, settings.hold_minutes]
+      );
     } catch (err) {
-      if (err.code === '23P01') throw new AppError(409, `Bàn ${tb.code.toUpperCase()} đã có khách trong khung giờ này. Vui lòng chọn bàn hoặc giờ khác`, 'TABLE_CONFLICT');
+      if (err.code === '23P01') {
+        throw new AppError(409, `Bàn ${tb.code.toUpperCase()} đã có khách trong khung giờ này. Vui lòng chọn bàn hoặc giờ khác`, 'TABLE_CONFLICT');
+      }
       if (err.code === '23514') throw new AppError(409, err.message, 'TABLE_UNAVAILABLE');
       throw err;
     }
@@ -209,19 +211,12 @@ async function modify(id, input, user) {
         bookingCode: row.booking_code,
         from: { table: row.table_code, start: row.start_local, party: row.party_size },
         to: { table: tb.code, start: `${date} ${time}`, party },
-      })]);
+      })]
+    );
 
     const after = await client.query(`${SELECT_SQL} WHERE r.id = $1`, [id]);
     return toDto(after.rows[0], nowMs, settings);
   });
-}
-
-async function get(id) {
-  await ensureCols();
-  const settings = await getSettings();
-  const { rows } = await db.query(`${SELECT_SQL} WHERE r.id = $1`, [id]);
-  if (rows.length === 0) throw new AppError(404, 'Không tìm thấy lượt đặt', 'NOT_FOUND');
-  return toDto(rows[0], Date.now(), settings);
 }
 
 module.exports = { list, get, transition, modify, allowedActions, STATUSES, CHANNELS };

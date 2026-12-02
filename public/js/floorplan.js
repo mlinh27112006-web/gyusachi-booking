@@ -89,7 +89,7 @@
       b.title = `${name}, ${tb.capacity}${o.label ? `: ${o.label(first, tb)}` : ''}`;
       b.setAttribute('aria-label', b.title);
       b.disabled = !!(o.disabled && o.disabled(first));
-      b.innerHTML = `${seats(tb.capacity)}<span class="fp-grill" aria-hidden="true"></span><span class="fp-name">${tb.isVip ? `<em class="fp-crown">${ICONS.crown}</em>` : ''}${esc(name)}</span><span class="fp-cap">${esc(o.capText ? o.capText(tb) : `${tb.capacity} chỗ`)}</span>`;
+      b.innerHTML = `${seats(tb.capacity)}<span class="fp-grill" aria-hidden="true"></span><span class="fp-name">${tb.isVip ? `<em class="fp-crown">${ICONS.crown}</em>` : ''}${esc(name)}</span><span class="fp-cap">${esc(o.capText ? o.capText(tb) : `${tb.capacity}`)}</span>`;
       if (!b.disabled && o.onPick) b.addEventListener('click', () => o.onPick(tb, first));
       container.appendChild(b);
     }

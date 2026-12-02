@@ -1,7 +1,6 @@
 const bcrypt = require('bcryptjs');
 const db = require('../db');
 const { AppError } = require('../errors');
-const { getSettings, clearSettingsCache } = require('../settings');
 
 const LOCAL = "'Asia/Ho_Chi_Minh'";
 const BCRYPT_ROUNDS = 10;
@@ -33,8 +32,8 @@ function validateFullName(raw) {
 // owner: không ai sửa được qua API. admin: chỉ người có quyền staff.create_admin (owner).
 function assertCanManageRole(actor, roleCode) {
   if (roleCode === 'owner') throw new AppError(403, 'Không thể thay đổi tài khoản chủ nhà hàng (owner)', 'FORBIDDEN');
-  if (roleCode === 'admin' && !actor.permissions.includes('staff.create_admin')) {
-    throw new AppError(403, 'Chỉ chủ nhà hàng mới được quản lý tài khoản quản trị viên', 'FORBIDDEN');
+  if (roleCode === 'admin' && !actor.permissions.includes('staff.create') && !actor.permissions.includes('staff.create_admin')) {
+    throw new AppError(403, 'Bạn không có quyền quản lý tài khoản quản trị viên', 'FORBIDDEN');
   }
 }
 
@@ -74,7 +73,8 @@ async function listMembers() {
 // Chỉ trả vai trò mà người thao tác được phép gán.
 async function listRoles(actor) {
   const { rows } = await db.query('SELECT code, name FROM roles ORDER BY id');
-  return rows.filter((r) => r.code !== 'owner' && (r.code !== 'admin' || actor.permissions.includes('staff.create_admin')));
+  const canAdmin = actor.permissions.includes('staff.create') || actor.permissions.includes('staff.create_admin');
+  return rows.filter((r) => r.code !== 'owner' && (r.code !== 'admin' || canAdmin));
 }
 
 // ---- Tạo tài khoản ----
@@ -206,69 +206,7 @@ async function listAudit({ from, to, action, staffId, q, limit, offset }) {
   };
 }
 
-// ---- Chế độ bảo trì trang web ----
-async function getMaintenance() {
-  const s = await getSettings();
-  return {
-    enabled: s.maintenance_mode === 'true',
-    title: s.maintenance_title || 'Hệ thống đang bảo trì nâng cấp',
-    message: s.maintenance_message || '',
-    eta: s.maintenance_eta || '',
-    allowLookup: s.maintenance_allow_lookup !== 'false',
-  };
-}
-
-async function updateMaintenance(actor, input) {
-  const cur = await getMaintenance();
-  const enabled = input.enabled !== undefined ? Boolean(input.enabled) : cur.enabled;
-  const title = input.title !== undefined ? String(input.title || '').trim() : cur.title;
-  const message = input.message !== undefined ? String(input.message || '').trim() : cur.message;
-  const eta = input.eta !== undefined ? String(input.eta || '').trim() : cur.eta;
-  const allowLookup = input.allowLookup !== undefined ? Boolean(input.allowLookup) : cur.allowLookup;
-
-  if (title.length < 2 || title.length > 120) {
-    throw new AppError(400, 'Tiêu đề bảo trì từ 2 đến 120 ký tự', 'INVALID_TITLE');
-  }
-  if (message.length < 5 || message.length > 500) {
-    throw new AppError(400, 'Nội dung thông báo từ 5 đến 500 ký tự', 'INVALID_MESSAGE');
-  }
-  if (eta.length > 120) {
-    throw new AppError(400, 'Thời gian dự kiến tối đa 120 ký tự', 'INVALID_ETA');
-  }
-
-  const pairs = [
-    ['maintenance_mode', enabled ? 'true' : 'false', 'Bật/tắt chế độ bảo trì trang khách'],
-    ['maintenance_title', title, 'Tiêu đề thông báo bảo trì'],
-    ['maintenance_message', message, 'Nội dung thông báo bảo trì'],
-    ['maintenance_eta', eta, 'Thời gian dự kiến hoàn tất bảo trì'],
-    ['maintenance_allow_lookup', allowLookup ? 'true' : 'false', 'Cho phép khách tra cứu đặt bàn khi đang bảo trì'],
-  ];
-
-  await db.withTransaction(async (client) => {
-    for (const [k, v, desc] of pairs) {
-      await client.query(
-        `INSERT INTO settings (key, value, description)
-         VALUES ($1, $2, $3)
-         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
-        [k, v, desc]
-      );
-    }
-    const action = enabled !== cur.enabled
-      ? (enabled ? 'system.maintenance_on' : 'system.maintenance_off')
-      : 'system.maintenance_update';
-    await client.query(
-      `INSERT INTO audit_logs (staff_id, actor_label, action, entity_type, entity_id, detail)
-       VALUES ($1, 'staff', $2, 'system', 'maintenance', $3::jsonb)`,
-      [actor.id, action, JSON.stringify({ enabled, title, eta, allowLookup })]
-    );
-  });
-
-  clearSettingsCache();
-  return getMaintenance();
-}
-
 module.exports = {
   listMembers, listRoles, createMember, updateMember, resetPassword, changeOwnPassword, listAudit,
-  getMaintenance, updateMaintenance,
   validateUsername, validatePassword,
 };

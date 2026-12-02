@@ -40,6 +40,7 @@
 .fp-t:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .fp-name { display: inline-flex; align-items: center; gap: 0.3em; font-weight: 800; font-size: clamp(12px, 4cqw, 21px); line-height: 1; letter-spacing: 0.03em; position: relative; z-index: 1; text-shadow: 0 1px 2px rgba(0,0,0,0.5); }
 .fp-cap { font-size: clamp(9px, 2.8cqw, 14px); font-weight: 600; opacity: 0.92; position: relative; z-index: 1; }
+.fp-cap::after { content: ' chỗ'; }
 .fp-crown svg { font-size: 1.15em; color: #ffd777; }
 .fp-grill { position: absolute; left: 50%; top: 50%; width: 38%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; border: 1.5px solid rgba(255, 214, 120, 0.28); pointer-events: none; }
 
@@ -64,7 +65,6 @@
 .fp-t.wait { background: radial-gradient(circle, rgba(0,0,0,0.2) 0 22%, transparent 23%), linear-gradient(180deg, #e0a232, #b3741a); border-color: #ffd98a; color: #2a1800; box-shadow: 0 3px 0 #6b440a, 0 8px 14px rgba(0,0,0,0.4); }
 .fp-t.wait .fp-name { text-shadow: none; }
 .fp-t.seated { background: radial-gradient(circle, rgba(0,0,0,0.25) 0 22%, transparent 23%), linear-gradient(180deg, #27935e, #17613e); border-color: #8ee0b3; box-shadow: 0 3px 0 #0c3a24, 0 8px 14px rgba(0,0,0,0.4); }
-.fp-t.cleaning { background: repeating-linear-gradient(135deg, #325468 0 8px, #243e4e 8px 16px); border-color: #8cc5e3; color: #e8f6fd; box-shadow: 0 3px 0 #152733, 0 8px 14px rgba(0,0,0,0.4); }
 .fp-t.sel { outline: 3px solid #fff; outline-offset: 3px; z-index: 2; }
 
 .fp-empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; color: #cdbf9f; }
