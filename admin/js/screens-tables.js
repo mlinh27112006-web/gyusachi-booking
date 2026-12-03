@@ -90,15 +90,8 @@
           </section>
           <section class="panel"><div class="panel-head"><h2>2. Thông tin khách</h2></div>
             <div class="form-grid">
-              <label>Loại khách
-                <select id="f-gtype">
-                  <option value="new">Khách mới</option>
-                  <option value="regular">Khách quen</option>
-                  <option value="walkin">Khách vãng lai (không cần SĐT)</option>
-                </select>
-              </label>
               <label>Họ tên <input id="f-name" maxlength="100" autocomplete="off"></label>
-              <label class="wide">Số điện thoại (không bắt buộc với khách vãng lai) <input id="f-phone" inputmode="tel" maxlength="16" autocomplete="off"></label>
+              <label>Số điện thoại (không bắt buộc) <input id="f-phone" inputmode="tel" maxlength="16" autocomplete="off"></label>
               <label class="wide">Ghi chú <input id="f-note" maxlength="300"></label>
               <label class="wide" id="fb-wrap" hidden>Mã người nhắn Facebook (nếu có) <input id="f-fb" maxlength="80" autocomplete="off"></label>
             </div>
@@ -187,24 +180,16 @@
       if (pre && pre.fbSenderId) { if (needChannel) $('#f-ch').value = 'fanpage'; $('#f-fb').value = pre.fbSenderId; }
       syncFb();
 
-      $('#f-gtype').addEventListener('change', () => {
-        if ($('#f-gtype').value === 'walkin' && !$('#f-name').value.trim()) {
-          $('#f-name').value = 'Khách vãng lai';
-        }
-      });
-
       async function submit(ev) {
         ev.preventDefault(); if (st.busy) return;
         const err = $('#f-err'); err.textContent = '';
-        const gtype = $('#f-gtype').value;
-        const rawName = $('#f-name').value.trim() || (gtype === 'walkin' ? 'Khách vãng lai' : '');
+        const rawName = $('#f-name').value.trim();
         const rawPhone = $('#f-phone').value.trim();
         const body = {
           channel: channel(),
           date: st.date,
           time: st.time,
           party: st.party,
-          guestType: gtype,
           tableId: st.tableId || undefined,
           name: rawName,
           phone: rawPhone || undefined,
@@ -224,7 +209,7 @@
 
       function showDone(r, body) {
         const done = $('#done'); done.hidden = false; $('#f').hidden = true;
-        const phoneDisp = body.phone ? esc(body.phone) : 'Không có SĐT (khách vãng lai)';
+        const phoneDisp = body.phone ? esc(body.phone) : 'Không có SĐT';
         done.innerHTML = `<section class="panel ok-panel"><h2>Đã tạo đặt bàn</h2>
           <p class="code" aria-label="Mã đặt bàn">${esc(r.bookingCode)}</p>
           <p><strong>${esc(body.name)}</strong> · ${phoneDisp}<br>${R.fmtDate(st.date)} lúc ${esc(st.time)} · ${st.party} khách · bàn ${esc(r.tableCode.toUpperCase())} (tầng ${r.floor})</p>

@@ -48,7 +48,7 @@ function toDto(row, nowMs, settings) {
     status: row.status,
     channel: row.channel,
     customerName: row.customer_name,
-    customerPhone: /^0999\d{6}$/.test(row.customer_phone) ? 'Không có SĐT (vãng lai)' : row.customer_phone,
+    customerPhone: /^0999\d{6}$/.test(row.customer_phone) ? 'Không có SĐT' : row.customer_phone,
     noShowCount: row.no_show_count,
     tableId: row.table_id,
     tableCode: row.table_code,

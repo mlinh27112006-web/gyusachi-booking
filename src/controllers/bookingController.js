@@ -169,22 +169,19 @@ async function staffCreate(req, res, next) {
     const hasTable = b.tableId !== undefined && b.tableId !== null && String(b.tableId).trim() !== '';
     const rawPhone = String(b.phone || '').trim();
     const phone = rawPhone ? rules.normalizePhone(rawPhone) : null;
-    const guestType = b.guestType === 'regular' ? 'regular' : (phone ? 'new' : 'walkin');
-    const typeTag = guestType === 'regular' ? '[Khách quen]' : (!phone ? '[Khách vãng lai - không SĐT]' : '[Khách mới]');
-    const baseNote = rules.validateNote(b.note);
-    const mergedNote = baseNote ? `${typeTag} ${baseNote}` : typeTag;
+    const cleanNote = rules.validateNote(b.note);
 
     const reservation = await reservationService.create({
       source: 'staff',
       channel: staffChannel(req.user, b.channel),
       tableId: hasTable ? rules.validateId(b.tableId) : null,
       party, start, holdMinutes,
-      note: mergedNote,
+      note: cleanNote,
       lockToken: null,
       customer: { name: rules.validateName(b.name), phone },
       staffUser: req.user,
       externalUserId: fbSender(b, staffChannel(req.user, b.channel)),
-      rawRequest: { name: b.name, phone: phone || '', party: b.party, date: b.date, time: b.time, tableId: hasTable ? b.tableId : null, note: mergedNote, guestType },
+      rawRequest: { name: b.name, phone: phone || '', party: b.party, date: b.date, time: b.time, tableId: hasTable ? b.tableId : null, note: cleanNote },
     });
     res.status(201).json(reservation);
   } catch (err) { next(err); }
