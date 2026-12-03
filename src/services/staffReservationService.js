@@ -90,11 +90,7 @@ async function list({ date, status, channel, q }) {
 
 async function transition(id, action, user, opts = {}) {
   const settings = await getSettings();
-  const isSupervisor = ['owner', 'admin', 'manager'].includes(user.role);
   const reason = String((opts && opts.reason) || '').trim();
-  if (action === 'cancel' && !isSupervisor && reason.length < 3) {
-    throw new AppError(400, 'Nhân viên hủy đặt bàn bắt buộc nhập lý do (ít nhất 3 ký tự)', 'CANCEL_REASON_REQUIRED');
-  }
   if (reason.length > 300) {
     throw new AppError(400, 'Lý do hủy tối đa 300 ký tự', 'INVALID_REASON');
   }
@@ -163,11 +159,7 @@ async function modify(id, input, user) {
     if (!allowedActions(row, nowMs, settings).edit) {
       throw new AppError(409, 'Chỉ sửa được lượt đang chờ khách (chưa đến, chưa hủy và chưa hết giờ giữ bàn)', 'NOT_ALLOWED');
     }
-    const isSupervisor = ['owner', 'admin', 'manager'].includes(user.role);
-    const startMs = new Date(row.start_time).getTime();
-    if (!isSupervisor && nowMs > startMs) {
-      throw new AppError(403, 'Lượt đặt đã qua giờ hẹn thuộc trường hợp ngoại lệ, vui lòng báo Quản lý xử lý', 'SUPERVISOR_ONLY');
-    }
+
 
     const curDate = row.start_local.slice(0, 10);
     const curTime = row.start_local.slice(11, 16);

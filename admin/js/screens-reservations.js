@@ -7,6 +7,7 @@
   const ACTIONS = [
     { key: 'arrive', path: 'arrive', label: 'Khách đã đến', cls: 'primary' },
     { key: 'release', path: 'release', label: 'Khách đã về', cls: 'primary' },
+    { key: 'edit', path: 'edit', label: 'Sửa', cls: '' },
     { key: 'no_show', path: 'no-show', label: 'Không đến', cls: '' },
     { key: 'cancel', path: 'cancel', label: 'Hủy', cls: 'danger-ghost' },
   ];
@@ -34,7 +35,95 @@
 
   function canAction(key) {
     if (key === 'cancel') return Admin.can(['reservation.cancel', 'reservation.update_status']);
+    if (key === 'edit') return Admin.can(['reservation.details.update', 'reservation.update_status']);
     return Admin.can(['reservation.status.update', 'reservation.update_status']);
+  }
+
+  function openEditDialog(r, onSaved) {
+    const dlg = document.createElement('dialog');
+    const curDate = r.start.slice(0, 10);
+    const curTime = r.start.slice(11, 16);
+    dlg.innerHTML = `<form method="dialog" class="dlg" novalidate>
+      <h2>Sửa lượt đặt ${esc(r.bookingCode)}</h2>
+      <p style="margin:0 0 10px">Khách <strong>${esc(r.customerName)}</strong> (${esc(r.customerPhone)})</p>
+      <label>Ngày đến<input type="date" name="date" value="${esc(curDate)}" min="${today()}" max="${addDays(today(), 7)}"></label>
+      <label>Giờ hẹn<select name="time"><option value="${esc(curTime)}">${esc(curTime)}</option></select></label>
+      <label>Số khách (1–8)<input type="number" name="party" min="1" max="8" value="${r.partySize}"></label>
+      <label>Bàn<select name="tableId"><option value="${r.tableId}">Bàn ${esc(r.tableCode.toUpperCase())} (Tầng ${r.floor})</option></select></label>
+      <p class="err" role="alert"></p>
+      <div class="dlg-actions"><button type="button" class="btn" data-x>Đóng</button><button type="submit" class="btn primary">Lưu thay đổi</button></div>
+    </form>`;
+    document.body.appendChild(dlg);
+    const form = dlg.querySelector('form'); const err = dlg.querySelector('.err');
+    const selTime = form.time; const selTable = form.tableId;
+
+    async function refreshSlotsAndTables() {
+      const d = form.date.value || curDate;
+      const p = Number(form.party.value) || r.partySize;
+      try {
+        const sRes = await Admin.api('GET', `/api/staff/slots?date=${encodeURIComponent(d)}`);
+        const slots = Array.isArray(sRes.slots) ? [...sRes.slots] : [];
+        if (d === curDate && !slots.includes(curTime)) slots.unshift(curTime);
+        const keepT = selTable.value || String(r.tableId);
+        const wantTime = slots.includes(selTime.value) ? selTime.value : (slots.includes(curTime) ? curTime : (slots[0] || curTime));
+        selTime.innerHTML = slots.map((t) => `<option value="${esc(t)}"${t === wantTime ? ' selected' : ''}>${esc(t)}</option>`).join('');
+
+        const mRes = await Admin.api('GET', `/api/staff/tables/map?date=${encodeURIComponent(d)}&time=${encodeURIComponent(wantTime)}&party=${encodeURIComponent(p)}`);
+        const tables = (mRes && mRes.tables) || [];
+        selTable.innerHTML = tables.map((tb) => {
+          const isCur = tb.id === r.tableId && d === curDate && wantTime === curTime;
+          const ok = isCur || tb.selectable;
+          const suffix = isCur ? ' (hiện tại)' : (!tb.selectable ? (tb.capacity < p ? ' (không đủ chỗ)' : ' (đã có khách/khóa)') : '');
+          return `<option value="${tb.id}"${String(tb.id) === keepT ? ' selected' : ''}${ok ? '' : ' disabled'}>Bàn ${esc(tb.code.toUpperCase())} – Tầng ${tb.floor} (${tb.capacity} chỗ)${suffix}</option>`;
+        }).join('');
+      } catch (e) {
+        err.textContent = (e && e.message) || 'Không tải được danh sách giờ/bàn';
+      }
+    }
+
+    form.date.addEventListener('change', refreshSlotsAndTables);
+    selTime.addEventListener('change', async () => {
+      const d = form.date.value || curDate;
+      const p = Number(form.party.value) || r.partySize;
+      const t = selTime.value || curTime;
+      try {
+        const mRes = await Admin.api('GET', `/api/staff/tables/map?date=${encodeURIComponent(d)}&time=${encodeURIComponent(t)}&party=${encodeURIComponent(p)}`);
+        const tables = (mRes && mRes.tables) || [];
+        const keepT = selTable.value || String(r.tableId);
+        selTable.innerHTML = tables.map((tb) => {
+          const isCur = tb.id === r.tableId && d === curDate && t === curTime;
+          const ok = isCur || tb.selectable;
+          const suffix = isCur ? ' (hiện tại)' : (!tb.selectable ? (tb.capacity < p ? ' (không đủ chỗ)' : ' (đã có khách/khóa)') : '');
+          return `<option value="${tb.id}"${String(tb.id) === keepT ? ' selected' : ''}${ok ? '' : ' disabled'}>Bàn ${esc(tb.code.toUpperCase())} – Tầng ${tb.floor} (${tb.capacity} chỗ)${suffix}</option>`;
+        }).join('');
+      } catch (e) { err.textContent = (e && e.message) || 'Lỗi tải sơ đồ bàn'; }
+    });
+    form.party.addEventListener('change', refreshSlotsAndTables);
+
+    dlg.querySelector('[data-x]').addEventListener('click', () => dlg.close());
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      err.textContent = '';
+      const btn = form.querySelector('[type=submit]');
+      btn.disabled = true;
+      try {
+        await Admin.api('PATCH', `/api/staff/reservations/${r.id}`, {
+          date: form.date.value,
+          time: selTime.value,
+          party: Number(form.party.value),
+          tableId: Number(selTable.value),
+        });
+        Admin.toast(`Đã cập nhật lượt đặt ${r.bookingCode} (nhớ báo lại cho khách)`, true);
+        dlg.close();
+        if (onSaved) onSaved();
+      } catch (e) {
+        err.textContent = (e && e.message) || 'Không cập nhật được lượt đặt';
+        btn.disabled = false;
+      }
+    });
+    dlg.addEventListener('close', () => dlg.remove());
+    dlg.showModal();
+    refreshSlotsAndTables();
   }
 
   function promptCancelReason(r) {
@@ -43,23 +132,17 @@
       dlg.innerHTML = `<form method="dialog" class="dlg" novalidate>
         <h2>Hủy lượt đặt ${esc(r.bookingCode)}?</h2>
         <p style="margin:0 0 10px">Khách <strong>${esc(r.customerName)}</strong> (${esc(r.customerPhone)}) – Bàn ${esc(r.tableCode.toUpperCase())}.</p>
-        <label>Lý do hủy đặt bàn (bắt buộc với nhân viên, lưu nhật ký)<textarea name="reason" rows="3" maxlength="300" placeholder="Ví dụ: Khách gọi báo đổi sang ngày khác..."></textarea></label>
+        <label>Lý do hủy đặt bàn (ghi vào ghi chú & nhật ký)<textarea name="reason" rows="3" maxlength="300" placeholder="Ví dụ: Khách gọi báo đổi lịch / bận việc đột xuất..."></textarea></label>
         <p class="err" role="alert"></p>
         <div class="dlg-actions"><button type="button" class="btn" data-x>Đóng</button><button type="submit" class="btn danger">Xác nhận hủy</button></div>
       </form>`;
       document.body.appendChild(dlg);
-      const form = dlg.querySelector('form'); const err = dlg.querySelector('.err');
+      const form = dlg.querySelector('form');
       let out = null;
       dlg.querySelector('[data-x]').addEventListener('click', () => dlg.close());
       form.addEventListener('submit', (ev) => {
         ev.preventDefault();
-        const reason = form.reason.value.trim();
-        const isSup = Admin.user && ['owner', 'admin', 'manager'].includes(Admin.user.role);
-        if (!isSup && reason.length < 3) {
-          err.textContent = 'Vui lòng nhập lý do hủy (ít nhất 3 ký tự).';
-          return;
-        }
-        out = reason;
+        out = form.reason.value.trim();
         dlg.close();
       });
       dlg.addEventListener('close', () => { dlg.remove(); resolve(out); });
@@ -77,11 +160,15 @@
     root.addEventListener('click', async (ev) => {
       const btn = ev.target.closest('button[data-act]'); if (!btn || btn.disabled) return;
       const r = byId(Number(btn.dataset.id)); if (!r) return;
+      if (btn.dataset.act === 'edit') {
+        openEditDialog(r, reload);
+        return;
+      }
       let payload;
       if (btn.dataset.act === 'cancel') {
         const reason = await promptCancelReason(r);
         if (reason === null) return;
-        payload = { reason };
+        payload = reason ? { reason } : {};
       } else {
         const c = CONFIRM[btn.dataset.act];
         if (c) { const o = c(r); if (!(await Admin.confirm(o.title, o.text, o.yes, o.danger))) return; }
@@ -96,6 +183,7 @@
   }
 
   Admin.promptCancelReason = promptCancelReason;
+  Admin.openEditReservation = openEditDialog;
 
   async function fetchList(params) {
     const q = new URLSearchParams(); Object.entries(params).forEach(([k, v]) => { if (v) q.set(k, v); });
