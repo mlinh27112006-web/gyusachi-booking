@@ -136,7 +136,11 @@ async function staffParse(date, time, partyRaw) {
 async function staffTableMap(req, res, next) {
   try {
     const { party, start, holdMinutes } = await staffParse(req.query.date, req.query.time, req.query.party);
-    res.json(await tableService.getTableMap({ start, holdMinutes, party, staffMode: true }));
+    const [mapData, summary] = await Promise.all([
+      tableService.getTableMap({ start, holdMinutes, party, staffMode: true }),
+      tableService.getSlotCapacitySummary({ start, holdMinutes }),
+    ]);
+    res.json({ ...mapData, summary });
   } catch (err) { next(err); }
 }
 

@@ -95,4 +95,35 @@ async function releaseLock(token) {
   await db.query('DELETE FROM table_locks WHERE lock_token = $1::uuid', [token]);
 }
 
-module.exports = { getTableMap, countAvailable, acquireLock, releaseLock };
+// Thống kê chi tiết bàn trống theo từng mức sức chứa (2, 4, 6, 8 chỗ) tại một khung giờ
+async function getSlotCapacitySummary({ start, holdMinutes }) {
+  const tablesRes = await db.query(
+    `SELECT id, code, floor, capacity, is_vip
+       FROM dining_tables WHERE is_active ORDER BY capacity ASC, floor ASC, code ASC`
+  );
+  const takenRes = await db.query(
+    `SELECT table_id FROM reservations
+      WHERE (status = 'confirmed' OR released_at IS NOT NULL) AND tstzrange(start_time, end_time, '[)') && ${RANGE}
+     UNION
+     SELECT table_id FROM table_locks
+      WHERE expires_at > now() AND during && ${RANGE}`,
+    [start, holdMinutes]
+  );
+  const taken = new Set(takenRes.rows.map((r) => r.table_id));
+  const freeTables = tablesRes.rows.filter((t) => !taken.has(t.id));
+
+  const byCapacity = {};
+  for (const t of freeTables) {
+    byCapacity[t.capacity] = (byCapacity[t.capacity] || 0) + 1;
+  }
+  const maxPartyAllowed = freeTables.length > 0 ? Math.max(...freeTables.map((t) => t.capacity)) : 0;
+
+  return {
+    totalTables: tablesRes.rows.length,
+    freeCount: freeTables.length,
+    byCapacity,
+    maxPartyAllowed,
+  };
+}
+
+module.exports = { getTableMap, countAvailable, acquireLock, releaseLock, getSlotCapacitySummary };

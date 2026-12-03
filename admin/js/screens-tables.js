@@ -65,7 +65,7 @@
     title: 'Tạo đặt bàn hộ', permission: 'reservation.create',
     render(root) {
       const pre = Admin.prefill; Admin.prefill = null;
-      const st = { date: (pre && pre.date) || R.today(), time: (pre && pre.time) || '', party: (pre && pre.party) || 2, tableId: (pre && pre.tableId) || null, floor: 1, tables: [], slots: [], busy: false };
+      const st = { date: (pre && pre.date) || R.today(), time: (pre && pre.time) || '', party: (pre && pre.party) || 2, tableId: (pre && pre.tableId) || null, floor: 1, tables: [], summary: null, slots: [], busy: false };
       const needChannel = !['hotline_staff', 'fanpage_staff'].includes(Admin.user.role);
       root.innerHTML = `
         <div id="done" hidden></div>
@@ -76,7 +76,7 @@
               <label>Số khách <input type="number" id="f-party" min="1" max="20" value="${st.party}" inputmode="numeric"></label>
               ${needChannel ? `<label>Kênh <select id="f-ch"><option value="hotline">Hotline</option><option value="fanpage">Fanpage</option></select></label>` : ''}
             </div>
-            <p class="hint">Mỗi lượt giữ một bàn trong 120 phút nên số khách tối đa bằng bàn lớn nhất (8 chỗ).</p>
+            <div id="slot-cap-banner" class="notice" style="margin-top:10px" aria-live="polite"></div>
           </section>
           <section class="panel"><div class="panel-head"><h2>2. Chọn bàn (không bắt buộc — có thể để hệ thống tự xếp)</h2><span id="pick-sum" class="muted"></span></div>
             <div class="toolbar" style="margin-bottom:8px">
@@ -97,7 +97,7 @@
               </label>
               <label>Họ tên <input id="f-name" maxlength="100" autocomplete="off" placeholder="Ví dụ: Anh Minh / Khách vãng lai"></label>
               <label class="wide">Số điện thoại (không bắt buộc với khách vãng lai) <input id="f-phone" inputmode="tel" maxlength="16" autocomplete="off" placeholder="Để trống nếu khách không cung cấp SĐT"></label>
-              <label class="wide">Ghi chú <input id="f-note" maxlength="300" placeholder="Ví dụ: khách quen bàn góc, sinh nhật, cần ghế trẻ em"></label>
+              <label class="wide">Ghi chú <input id="f-note" maxlength="300"></label>
               <label class="wide" id="fb-wrap" hidden>Mã người nhắn Facebook (nếu có) <input id="f-fb" maxlength="80" autocomplete="off"></label>
             </div>
             <p class="err" id="f-err" role="alert"></p>
@@ -126,12 +126,36 @@
           const q = new URLSearchParams({ date: st.date, time: st.time, party: String(st.party) });
           const r = await Admin.api('GET', `/api/staff/tables/map?${q}`); if (my !== reqId || dead) return;
           st.tables = r.tables;
+          st.summary = r.summary || null;
           if (st.tableId && !st.tables.some((t) => t.id === st.tableId && t.selectable)) st.tableId = null;
-        } catch (e) { if (my === reqId) { st.tables = []; Admin.toast(errText(e)); } }
+        } catch (e) { if (my === reqId) { st.tables = []; st.summary = null; Admin.toast(errText(e)); } }
         draw();
       }
 
+      function renderCapacityBanner() {
+        const box = $('#slot-cap-banner');
+        if (!box) return;
+        if (!st.time || !st.summary) {
+          box.textContent = 'Chọn khung giờ để xem số bàn trống theo từng loại sức chứa (2, 4, 6, 8 chỗ).';
+          return;
+        }
+        const s = st.summary;
+        const tiers = [2, 4, 6, 8].map((cap) => `${cap} chỗ: ${s.byCapacity[cap] || 0} bàn`).join(' · ');
+        const fitFree = st.tables.filter((t) => t.selectable).length;
+        if (s.freeCount === 0 || fitFree === 0) {
+          box.innerHTML = `<strong>Khung giờ ${esc(st.time)} đã HẾT BÀN cho nhóm ${st.party} khách</strong> (tối đa hiện nhận được: ${s.maxPartyAllowed} khách/bàn).<br><small>Chi tiết bàn trống hiện tại: ${tiers}</small>`;
+          return;
+        }
+        const exactFree = s.byCapacity[st.party] || 0;
+        let note = '';
+        if (exactFree === 0 && st.party < 8) {
+          note = ` — <em>Đã hết bàn đúng ${st.party} chỗ, hệ thống sẽ tự ghép sang bàn lớn hơn còn trống</em>`;
+        }
+        box.innerHTML = `<strong>Khung giờ ${esc(st.time)}: Còn ${fitFree} bàn nhận được nhóm ${st.party} khách</strong> (tối đa ${s.maxPartyAllowed} khách/bàn)${note}.<br><small>Chi tiết bàn trống: ${tiers}</small>`;
+      }
+
       function draw() {
+        renderCapacityBanner();
         const plan = $('#plan');
         const partyOk = Number.isInteger(st.party) && st.party >= 1 && st.party <= 20;
         if (!st.time || !partyOk || st.tables.length === 0) {
@@ -262,7 +286,8 @@
           floorTabs($('#tabs'), [], st.floor, null, (f) => { st.floor = f; draw(); }); $('#sum').textContent = ''; $('#detail').innerHTML = '<p class="muted">Bấm vào một bàn để xem chi tiết.</p>'; return;
         }
         const n = st.tables.length; const free = st.tables.filter((t) => t.selectable).length;
-        $('#sum').textContent = `${R.fmtDate(st.date)} lúc ${st.time}: ${free}/${n} bàn còn trống.`;
+        const capParts = [2, 4, 6, 8].map((c) => `${c} chỗ: ${st.tables.filter((t) => t.selectable && t.capacity === c).length}`).join(' · ');
+        $('#sum').textContent = `${R.fmtDate(st.date)} lúc ${st.time}: ${free}/${n} bàn còn trống (${capParts}).`;
         floorTabs($('#tabs'), st.tables, st.floor, (list) => `${list.filter((x) => x.selectable).length} trống`, (f) => { st.floor = f; draw(); });
         drawPlan(plan, st.tables, st.floor, (tb) => (st.sel === tb.id ? `${stateOf(tb)} sel` : stateOf(tb)),
           (s) => ({ free: 'trống', wait: 'đã đặt, chờ khách', seated: 'đang dùng bàn', taken: 'đang bị giữ' }[s.split(' ')[0]] || ''),
