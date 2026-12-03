@@ -78,16 +78,26 @@
             </div>
             <p class="hint">Mỗi lượt giữ một bàn trong 120 phút nên số khách tối đa bằng bàn lớn nhất (8 chỗ).</p>
           </section>
-          <section class="panel"><div class="panel-head"><h2>2. Chọn bàn</h2><span id="pick-sum" class="muted"></span></div>
+          <section class="panel"><div class="panel-head"><h2>2. Chọn bàn (không bắt buộc — có thể để hệ thống tự xếp)</h2><span id="pick-sum" class="muted"></span></div>
+            <div class="toolbar" style="margin-bottom:8px">
+              <button type="button" class="btn sm" id="f-clear-table">Bỏ chọn bàn (tự xếp bàn trống phù hợp)</button>
+            </div>
             <div class="floor-tabs" id="tabs"></div>
             <div class="aplan" id="plan" role="group" aria-label="Sơ đồ bàn"></div>
             <ul class="legend"><li><i class="sw free"></i>Còn trống</li><li><i class="sw mine"></i>Bàn đang chọn</li><li><i class="sw taken"></i>Đã có khách đặt</li><li><i class="sw off"></i>Không đủ chỗ</li></ul>
           </section>
           <section class="panel"><div class="panel-head"><h2>3. Thông tin khách</h2></div>
             <div class="form-grid">
-              <label>Họ tên <input id="f-name" maxlength="100" autocomplete="off"></label>
-              <label>Số điện thoại <input id="f-phone" inputmode="tel" maxlength="16" autocomplete="off"></label>
-              <label class="wide">Ghi chú <input id="f-note" maxlength="300" placeholder="Ví dụ: sinh nhật, cần ghế trẻ em"></label>
+              <label>Loại khách
+                <select id="f-gtype">
+                  <option value="new">Khách mới</option>
+                  <option value="regular">Khách quen</option>
+                  <option value="walkin">Khách vãng lai (không cần SĐT)</option>
+                </select>
+              </label>
+              <label>Họ tên <input id="f-name" maxlength="100" autocomplete="off" placeholder="Ví dụ: Anh Minh / Khách vãng lai"></label>
+              <label class="wide">Số điện thoại (không bắt buộc với khách vãng lai) <input id="f-phone" inputmode="tel" maxlength="16" autocomplete="off" placeholder="Để trống nếu khách không cung cấp SĐT"></label>
+              <label class="wide">Ghi chú <input id="f-note" maxlength="300" placeholder="Ví dụ: khách quen bàn góc, sinh nhật, cần ghế trẻ em"></label>
               <label class="wide" id="fb-wrap" hidden>Mã người nhắn Facebook (nếu có) <input id="f-fb" maxlength="80" autocomplete="off"></label>
             </div>
             <p class="err" id="f-err" role="alert"></p>
@@ -135,7 +145,7 @@
           (s) => ({ free: 'còn trống', mine: 'đang chọn', taken: 'đã có khách đặt hoặc đang được giữ', off: 'không đủ chỗ cho số khách' }[s]),
           (tb, s) => { if (s === 'taken' || s === 'off') return; st.tableId = tb.id; draw(); });
         const t = st.tables.find((x) => x.id === st.tableId);
-        $('#pick-sum').textContent = t ? `Đã chọn ${t.code.toUpperCase()} (${t.capacity} chỗ, tầng ${t.floor})` : 'Chưa chọn bàn';
+        $('#pick-sum').textContent = t ? `Đã chọn ${t.code.toUpperCase()} (${t.capacity} chỗ, tầng ${t.floor})` : 'Tự động xếp bàn trống phù hợp';
       }
 
       bindDateNav(root, () => st.date, (d) => { st.date = d; $('#d-input').value = d; st.tableId = null; loadAll(true); });
@@ -146,11 +156,32 @@
       if (pre && pre.fbSenderId) { if (needChannel) $('#f-ch').value = 'fanpage'; $('#f-fb').value = pre.fbSenderId; }
       syncFb();
 
+      const clrBtn = $('#f-clear-table');
+      if (clrBtn) clrBtn.addEventListener('click', () => { st.tableId = null; draw(); });
+
+      $('#f-gtype').addEventListener('change', () => {
+        if ($('#f-gtype').value === 'walkin' && !$('#f-name').value.trim()) {
+          $('#f-name').value = 'Khách vãng lai';
+        }
+      });
+
       async function submit(ev) {
         ev.preventDefault(); if (st.busy) return;
         const err = $('#f-err'); err.textContent = '';
-        if (!st.tableId) { err.textContent = 'Vui lòng chọn một bàn trên sơ đồ.'; return; }
-        const body = { channel: channel(), date: st.date, time: st.time, party: st.party, tableId: st.tableId, name: $('#f-name').value, phone: $('#f-phone').value, note: $('#f-note').value.trim() || undefined };
+        const gtype = $('#f-gtype').value;
+        const rawName = $('#f-name').value.trim() || (gtype === 'walkin' ? 'Khách vãng lai' : '');
+        const rawPhone = $('#f-phone').value.trim();
+        const body = {
+          channel: channel(),
+          date: st.date,
+          time: st.time,
+          party: st.party,
+          guestType: gtype,
+          tableId: st.tableId || undefined,
+          name: rawName,
+          phone: rawPhone || undefined,
+          note: $('#f-note').value.trim() || undefined,
+        };
         if (channel() === 'fanpage' && $('#f-fb').value.trim()) body.fbSenderId = $('#f-fb').value.trim();
         st.busy = true; $('#f-go').disabled = true;
         try {
@@ -164,13 +195,13 @@
       $('#f').addEventListener('submit', submit);
 
       function showDone(r, body) {
-        const t = st.tables.find((x) => x.id === st.tableId);
         const done = $('#done'); done.hidden = false; $('#f').hidden = true;
+        const phoneDisp = body.phone ? esc(body.phone) : 'Không có SĐT (khách vãng lai)';
         done.innerHTML = `<section class="panel ok-panel"><h2>Đã tạo đặt bàn</h2>
           <p class="code" aria-label="Mã đặt bàn">${esc(r.bookingCode)}</p>
-          <p><strong>${esc(body.name)}</strong> · ${esc(body.phone)}<br>${R.fmtDate(st.date)} lúc ${esc(st.time)} · ${st.party} khách · bàn ${t ? esc(t.code.toUpperCase()) : ''} (tầng ${t ? t.floor : ''})</p>
-          <p class="hint">Đọc mã này cho khách để tra cứu hoặc hủy lượt đặt trên website.</p>
-          <div class="acts"><button type="button" class="btn primary" id="again">Tạo lượt khác</button><a class="btn" href="#/reservations">Xem danh sách đặt bàn</a></div></section>`;
+          <p><strong>${esc(body.name)}</strong> · ${phoneDisp}<br>${R.fmtDate(st.date)} lúc ${esc(st.time)} · ${st.party} khách · bàn ${esc(r.tableCode.toUpperCase())} (tầng ${r.floor})</p>
+          <p class="hint">Đọc mã này cho khách để tra cứu hoặc hủy đặt bàn trên website.</p>
+          <div class="acts"><button type="button" class="btn primary" id="again">Tạo đặt bàn khác</button><a class="btn" href="#/reservations">Xem danh sách đặt bàn</a></div></section>`;
         Admin.toast(`Đã tạo ${r.bookingCode}`, true);
         done.querySelector('#again').addEventListener('click', () => { Admin.prefill = null; Admin.go('create', true); });
       }
@@ -199,7 +230,7 @@
       const $ = (s) => root.querySelector(s);
       let dead = false; let reqId = 0; let timer = null;
 
-      // Lượt đặt đang chiếm bàn tại giờ đang xem (kể cả đã dọn dở thì bàn vẫn bị giữ tới hết giờ dọn).
+      // Đặt bàn đang chiếm bàn tại giờ đang xem (kể cả đã dọn dở thì bàn vẫn bị giữ tới hết giờ dọn).
       function occupant(tb) {
         if (!st.time) return null;
         const at = R.toMs(`${st.date} ${st.time}`);

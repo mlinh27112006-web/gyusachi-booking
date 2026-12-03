@@ -48,7 +48,7 @@ function toDto(row, nowMs, settings) {
     status: row.status,
     channel: row.channel,
     customerName: row.customer_name,
-    customerPhone: row.customer_phone,
+    customerPhone: /^0999\d{6}$/.test(row.customer_phone) ? 'Không có SĐT (vãng lai)' : row.customer_phone,
     noShowCount: row.no_show_count,
     tableId: row.table_id,
     tableCode: row.table_code,
@@ -65,10 +65,10 @@ function toDto(row, nowMs, settings) {
 }
 
 const MESSAGES = {
-  arrive: 'Chưa thể bấm "khách đã đến": lượt đặt đã xử lý, đã bấm rồi, hoặc còn quá sớm so với giờ hẹn',
+  arrive: 'Chưa thể bấm "khách đã đến": đặt bàn đã xử lý, đã bấm rồi, hoặc còn quá sớm so với giờ hẹn',
   release: 'Chỉ bấm "khách đã về" được khi đã bấm "khách đã đến"',
   no_show: 'Chỉ đánh dấu "không đến" khi khách chưa đến và đã qua giờ hẹn',
-  cancel: 'Không thể hủy: lượt đặt đã xử lý hoặc khách đã đến (hãy bấm "khách đã về")',
+  cancel: 'Không thể hủy: đặt bàn đã xử lý hoặc khách đã đến (hãy bấm "khách đã về")',
 };
 
 // Danh sách đặt bàn theo ngày (mặc định hôm nay), lọc theo trạng thái, kênh, từ khóa.
@@ -97,7 +97,7 @@ async function transition(id, action, user, opts = {}) {
 
   return db.withTransaction(async (client) => {
     const found = await client.query(`${SELECT_SQL} WHERE r.id = $1 FOR UPDATE OF r`, [id]);
-    if (found.rowCount === 0) throw new AppError(404, 'Không tìm thấy lượt đặt', 'NOT_FOUND');
+    if (found.rowCount === 0) throw new AppError(404, 'Không tìm thấy đặt bàn', 'NOT_FOUND');
     const row = found.rows[0];
 
     // Giờ lấy từ cơ sở dữ liệu để nhất quán với now() trong các câu UPDATE bên dưới.
@@ -143,17 +143,17 @@ async function transition(id, action, user, opts = {}) {
 async function get(id) {
   const settings = await getSettings();
   const { rows } = await db.query(`${SELECT_SQL} WHERE r.id = $1`, [id]);
-  if (rows.length === 0) throw new AppError(404, 'Không tìm thấy lượt đặt', 'NOT_FOUND');
+  if (rows.length === 0) throw new AppError(404, 'Không tìm thấy đặt bàn', 'NOT_FOUND');
   return toDto(rows[0], Date.now(), settings);
 }
 
 
-// Sửa lượt đặt: đổi bàn, ngày giờ, số khách (chỉ khi lượt còn chờ khách).
+// Sửa đặt bàn: đổi bàn, ngày giờ, số khách (chỉ khi lượt còn chờ khách).
 async function modify(id, input, user) {
   const [settings, hours] = await Promise.all([getSettings(), getOpeningHours()]);
   return db.withTransaction(async (client) => {
     const found = await client.query(`${SELECT_SQL} WHERE r.id = $1 FOR UPDATE OF r`, [id]);
-    if (found.rowCount === 0) throw new AppError(404, 'Không tìm thấy lượt đặt', 'NOT_FOUND');
+    if (found.rowCount === 0) throw new AppError(404, 'Không tìm thấy đặt bàn', 'NOT_FOUND');
     const row = found.rows[0];
     const nowMs = new Date((await client.query('SELECT now() AS n')).rows[0].n).getTime();
     if (!allowedActions(row, nowMs, settings).edit) {

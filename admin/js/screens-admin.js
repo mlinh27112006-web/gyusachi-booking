@@ -19,7 +19,7 @@
       const defaultTo = R.addDays(maxDate, -1);
       const st = { from: R.addDays(defaultTo, -29), to: defaultTo };
       root.innerHTML = `
-        <p class="hint" style="margin:0 0 10px">Chọn khoảng <strong>Từ ngày</strong> – <strong>Đến ngày</strong> (không giới hạn số ngày, ngày kết thúc không vượt quá hôm nay <strong>${esc(R.fmtDate(maxDate))}</strong>) để xem tổng hợp lượt đặt, kênh, giờ cao điểm và mức dùng bàn.</p>
+        <p class="hint" style="margin:0 0 10px">Chọn khoảng <strong>Từ ngày</strong> – <strong>Đến ngày</strong> (không giới hạn số ngày, ngày kết thúc không vượt quá hôm nay <strong>${esc(R.fmtDate(maxDate))}</strong>) để xem tổng hợp đặt bàn, kênh, giờ cao điểm và mức dùng bàn.</p>
         <div class="toolbar">
           <button type="button" class="btn sm" data-r="7">7 ngày</button><button type="button" class="btn sm" data-r="30">30 ngày</button><button type="button" class="btn sm" data-r="90">90 ngày</button><button type="button" class="btn sm" data-r="365">1 năm</button>
           <label class="inl">Từ <input type="date" id="r-from" value="${st.from}" max="${maxDate}"></label>
@@ -42,7 +42,7 @@
       function draw(d) {
         const s = d.summary;
         const tiles = [
-          [s.total, 'Lượt đặt bàn'], [s.guestsExpected, 'Khách dự kiến'], [s.avgPartySize, 'Khách trung bình / lượt'],
+          [s.total, 'Đặt bàn bàn'], [s.guestsExpected, 'Khách dự kiến'], [s.avgPartySize, 'Khách trung bình / lượt'],
           [`${s.cancelRate}%`, 'Tỷ lệ hủy'], [`${s.noShowRate}%`, 'Tỷ lệ không đến'], [`${s.occupancyRate}%`, 'Mức lấp đầy bàn'],
         ];
         const hoursMax = Math.max(1, ...d.byHour.map((h) => h.reservations));
@@ -56,7 +56,7 @@
               ${d.byHour.length ? bars(d.byHour, 'reservations', (r) => r.label, (r) => `${r.reservations} lượt, ${r.guests} khách`, hoursMax) : '<p class="muted">Chưa có dữ liệu.</p>'}</section>
           </div>
           <section class="panel"><div class="panel-head"><h2>Theo ngày</h2></div>
-            ${d.byDay.length ? `<div class="table-wrap"><table class="tbl-list simple"><thead><tr><th>Ngày</th><th>Lượt đặt</th><th>Giữ được</th><th>Khách</th><th>Hủy</th><th>Không đến</th></tr></thead><tbody>${d.byDay.map((r) => `<tr><td data-l="Ngày">${R.fmtDate(r.date)}</td><td data-l="Lượt đặt">${r.total}</td><td data-l="Giữ được">${r.kept}</td><td data-l="Khách">${r.guests}</td><td data-l="Hủy">${r.cancelled}</td><td data-l="Không đến">${r.noShow}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Chưa có lượt đặt nào trong khoảng này.</p>'}</section>
+            ${d.byDay.length ? `<div class="table-wrap"><table class="tbl-list simple"><thead><tr><th>Ngày</th><th>Đặt bàn</th><th>Giữ được</th><th>Khách</th><th>Hủy</th><th>Không đến</th></tr></thead><tbody>${d.byDay.map((r) => `<tr><td data-l="Ngày">${R.fmtDate(r.date)}</td><td data-l="Đặt bàn">${r.total}</td><td data-l="Giữ được">${r.kept}</td><td data-l="Khách">${r.guests}</td><td data-l="Hủy">${r.cancelled}</td><td data-l="Không đến">${r.noShow}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Chưa có đặt bàn nào trong khoảng này.</p>'}</section>
           <div class="grid2">
             <section class="panel"><div class="panel-head"><h2>Mức dùng từng bàn</h2></div>${bars(d.byTable, 'usageRate', (r) => `${r.code.toUpperCase()} (${r.capacity} chỗ)`, (r) => `${r.reservations} lượt, ${r.usageRate}%`, Math.max(1, ...d.byTable.map((r) => r.usageRate)))}</section>
             <section class="panel"><div class="panel-head"><h2>Khách hay không đến</h2></div>

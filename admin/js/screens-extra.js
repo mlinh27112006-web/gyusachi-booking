@@ -52,7 +52,7 @@
         for (const c of st.convs) {
           const li = document.createElement('li'); const b = document.createElement('button'); b.type = 'button';
           b.className = `conv-item${st.sel === c.senderId ? ' on' : ''}`;
-          b.innerHTML = `<strong>${esc(label(c))}</strong><span class="muted">${esc(c.lastAt)} · ${c.messages} tin${c.reservations ? ` · ${c.reservations} lượt đặt` : ''}</span><span class="last">${c.lastDirection === 'out' ? 'Nhà hàng: ' : ''}${esc((c.lastText || '').slice(0, 80))}</span>`;
+          b.innerHTML = `<strong>${esc(label(c))}</strong><span class="muted">${esc(c.lastAt)} · ${c.messages} tin${c.reservations ? ` · ${c.reservations} đặt bàn` : ''}</span><span class="last">${c.lastDirection === 'out' ? 'Nhà hàng: ' : ''}${esc((c.lastText || '').slice(0, 80))}</span>`;
           b.addEventListener('click', () => { st.sel = c.senderId; drawConvs(); loadMsgs(); });
           li.appendChild(b); ul.appendChild(li);
         }

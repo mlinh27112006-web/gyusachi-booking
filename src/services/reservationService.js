@@ -56,10 +56,43 @@ async function create(input) {
   }
 }
 
-async function createInTransaction(client, input) {
-  const { source, channel, tableId, party, start, holdMinutes, note, lockToken, customer, staffUser, rawRequest, externalUserId } = input;
+async function pickAutoTable(client, start, holdMinutes, party) {
+  const { rows } = await client.query(
+    `SELECT t.id
+       FROM dining_tables t
+      WHERE t.is_active
+        AND t.capacity >= $3
+        AND NOT EXISTS (
+          SELECT 1 FROM reservations r
+           WHERE r.table_id = t.id
+             AND (r.status = 'confirmed' OR r.released_at IS NOT NULL)
+             AND tstzrange(r.start_time, r.end_time, '[)') &&
+                 tstzrange($1::timestamptz, $1::timestamptz + make_interval(mins => $2::int), '[)')
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM table_locks l
+           WHERE l.table_id = t.id
+             AND l.expires_at > now()
+             AND l.during && tstzrange($1::timestamptz, $1::timestamptz + make_interval(mins => $2::int), '[)')
+        )
+      ORDER BY t.capacity ASC, t.floor ASC, t.id ASC
+      LIMIT 1`,
+    [start, holdMinutes, party]
+  );
+  if (rows.length === 0) {
+    throw new AppError(409, `Không còn bàn trống phù hợp cho ${party} khách vào khung giờ này`, 'TABLE_UNAVAILABLE');
+  }
+  return rows[0].id;
+}
 
-  // Xếp hàng theo từng bàn: các lượt đặt cùng bàn được xử lý lần lượt, tránh deadlock
+async function createInTransaction(client, input) {
+  let { source, channel, tableId, party, start, holdMinutes, note, lockToken, customer, staffUser, rawRequest, externalUserId } = input;
+
+  if (!tableId && source === 'staff') {
+    tableId = await pickAutoTable(client, start, holdMinutes, party);
+  }
+
+  // Xếp hàng theo từng bàn: các đặt bàn cùng bàn được xử lý lần lượt, tránh deadlock
   // khi nhiều người chèn cùng lúc (bàn khác nhau vẫn chạy song song).
   await client.query('SELECT pg_advisory_xact_lock(1001, $1::int)', [tableId]);
 
@@ -93,12 +126,28 @@ async function createInTransaction(client, input) {
     }
   }
 
-  // Tạo mới hoặc dùng lại hồ sơ khách theo số điện thoại (giữ nguyên tên cũ nếu đã có).
+  // Nếu đặt hộ khách vãng lai không có SĐT, sinh mã SĐT nội bộ duy nhất dạng 0999xxxxxx
+  let effectivePhone = customer.phone;
+  if (!effectivePhone) {
+    for (let i = 0; i < 10; i += 1) {
+      const candidate = `0999${String(crypto.randomInt(0, 1000000)).padStart(6, '0')}`;
+      const exists = await client.query('SELECT 1 FROM customers WHERE phone = $1', [candidate]);
+      if (exists.rowCount === 0) {
+        effectivePhone = candidate;
+        break;
+      }
+    }
+    if (!effectivePhone) {
+      effectivePhone = `0999${String(Date.now()).slice(-6)}`;
+    }
+  }
+
+  // Tạo mới hoặc dùng lại hồ sơ khách theo số điện thoại (cập nhật tên nếu khách quen đặt lại).
   const cust = await client.query(
     `INSERT INTO customers (full_name, phone) VALUES ($1, $2)
-     ON CONFLICT (phone) DO UPDATE SET full_name = customers.full_name
+     ON CONFLICT (phone) DO UPDATE SET full_name = EXCLUDED.full_name
      RETURNING id`,
-    [customer.name, customer.phone]
+    [customer.name, effectivePhone]
   );
 
   // Ràng buộc EXCLUDE trong cơ sở dữ liệu là chốt chặn cuối cùng chống trùng bàn.
@@ -133,7 +182,7 @@ async function createInTransaction(client, input) {
 async function lookup(phone, code) {
   const { rows } = await db.query(`${DETAIL_SQL} WHERE r.booking_code = $1 AND c.phone = $2`, [code, phone]);
   if (rows.length === 0) {
-    throw new AppError(404, 'Không tìm thấy lượt đặt. Vui lòng kiểm tra lại số điện thoại và mã đặt bàn', 'NOT_FOUND');
+    throw new AppError(404, 'Không tìm thấy đặt bàn. Vui lòng kiểm tra lại số điện thoại và mã đặt bàn', 'NOT_FOUND');
   }
   return toDto(rows[0]);
 }
@@ -149,11 +198,11 @@ async function cancelByCustomer(phone, code) {
       [code, phone]
     );
     if (found.rowCount === 0) {
-      throw new AppError(404, 'Không tìm thấy lượt đặt. Vui lòng kiểm tra lại số điện thoại và mã đặt bàn', 'NOT_FOUND');
+      throw new AppError(404, 'Không tìm thấy đặt bàn. Vui lòng kiểm tra lại số điện thoại và mã đặt bàn', 'NOT_FOUND');
     }
     const { id, status, arrived_at: arrivedAt } = found.rows[0];
     if (status !== 'confirmed' || arrivedAt != null) {
-      throw new AppError(409, 'Lượt đặt này đã được xử lý nên không thể hủy', 'NOT_CANCELLABLE');
+      throw new AppError(409, 'Đặt bàn này đã được xử lý nên không thể hủy', 'NOT_CANCELLABLE');
     }
     await client.query(`UPDATE reservations SET status = 'cancelled' WHERE id = $1`, [id]);
     await client.query(

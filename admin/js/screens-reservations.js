@@ -14,7 +14,7 @@
   const CONFIRM = {
     release: (r) => ({ title: 'Khách đã về thật chưa?', text: `Bàn ${r.tableCode.toUpperCase()} (${r.customerName}) sẽ được dọn rồi mở lại cho khách khác. Chỉ bấm khi khách đã rời bàn.`, yes: 'Khách đã về' }),
     no_show: (r) => ({ title: 'Đánh dấu khách không đến?', text: `${r.customerName} (${r.customerPhone}) sẽ bị tính thêm một lần không đến, bàn ${r.tableCode.toUpperCase()} được trả lại.`, yes: 'Không đến', danger: true }),
-    cancel: (r) => ({ title: 'Hủy lượt đặt này?', text: `Lượt ${r.bookingCode} của ${r.customerName} sẽ bị hủy, bàn ${r.tableCode.toUpperCase()} được trả lại.`, yes: 'Hủy lượt đặt', danger: true }),
+    cancel: (r) => ({ title: 'Hủy đặt bàn này?', text: `Lượt ${r.bookingCode} của ${r.customerName} sẽ bị hủy, bàn ${r.tableCode.toUpperCase()} được trả lại.`, yes: 'Hủy đặt bàn', danger: true }),
   };
 
   const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
@@ -44,7 +44,7 @@
     const curDate = r.start.slice(0, 10);
     const curTime = r.start.slice(11, 16);
     dlg.innerHTML = `<form method="dialog" class="dlg" novalidate>
-      <h2>Sửa lượt đặt ${esc(r.bookingCode)}</h2>
+      <h2>Sửa đặt bàn ${esc(r.bookingCode)}</h2>
       <p style="margin:0 0 10px">Khách <strong>${esc(r.customerName)}</strong> (${esc(r.customerPhone)})</p>
       <label>Ngày đến<input type="date" name="date" value="${esc(curDate)}" min="${today()}" max="${addDays(today(), 7)}"></label>
       <label>Giờ hẹn<select name="time"><option value="${esc(curTime)}">${esc(curTime)}</option></select></label>
@@ -113,11 +113,11 @@
           party: Number(form.party.value),
           tableId: Number(selTable.value),
         });
-        Admin.toast(`Đã cập nhật lượt đặt ${r.bookingCode} (nhớ báo lại cho khách)`, true);
+        Admin.toast(`Đã cập nhật đặt bàn ${r.bookingCode} (nhớ báo lại cho khách)`, true);
         dlg.close();
         if (onSaved) onSaved();
       } catch (e) {
-        err.textContent = (e && e.message) || 'Không cập nhật được lượt đặt';
+        err.textContent = (e && e.message) || 'Không cập nhật được đặt bàn';
         btn.disabled = false;
       }
     });
@@ -130,7 +130,7 @@
     return new Promise((resolve) => {
       const dlg = document.createElement('dialog');
       dlg.innerHTML = `<form method="dialog" class="dlg" novalidate>
-        <h2>Hủy lượt đặt ${esc(r.bookingCode)}?</h2>
+        <h2>Hủy đặt bàn ${esc(r.bookingCode)}?</h2>
         <p style="margin:0 0 10px">Khách <strong>${esc(r.customerName)}</strong> (${esc(r.customerPhone)}) – Bàn ${esc(r.tableCode.toUpperCase())}.</p>
         <label>Lý do hủy đặt bàn (ghi vào ghi chú & nhật ký)<textarea name="reason" rows="3" maxlength="300" placeholder="Ví dụ: Khách gọi báo đổi lịch / bận việc đột xuất..."></textarea></label>
         <p class="err" role="alert"></p>
@@ -213,7 +213,7 @@
         if (dead) return;
         const c = counts(list);
         const late = list.filter((r) => lateText(r)).length;
-        root.querySelector('#ov-stats').innerHTML = stat(c.total, 'Lượt đặt hôm nay') + stat(c.wait, 'Chờ khách') + stat(c.seated, 'Đang dùng bàn')
+        root.querySelector('#ov-stats').innerHTML = stat(c.total, 'Đặt bàn hôm nay') + stat(c.wait, 'Chờ khách') + stat(c.seated, 'Đang dùng bàn')
           + stat(c.guests, 'Khách dự kiến') + stat(late, 'Trễ giờ chưa đến', late ? 'warn' : '');
         const wait = list.filter((r) => r.status === 'confirmed' && !r.arrivedAt).sort((a, b) => (a.start < b.start ? -1 : 1)).slice(0, 12);
         root.querySelector('#ov-wait').innerHTML = wait.length === 0 ? '<p class="empty">Không có lượt nào đang chờ.</p>' : `<table class="tbl-list"><thead><tr><th>Giờ</th><th>Bàn</th><th>Khách</th><th>Số khách</th><th></th><th>Thao tác</th></tr></thead><tbody>${wait.map((r) => `
@@ -260,7 +260,7 @@
       function draw() {
         const c = counts(list);
         $('#sum').textContent = list.length === 0 ? '' : `${fmtDate(st.date)}: ${c.total} lượt, ${c.guests} khách. Chờ ${c.wait}, đang dùng bàn ${c.seated}, đã về ${c.done}, không đến ${c.noshow}, hủy ${c.cancel}.`;
-        if (list.length === 0) { $('#list').innerHTML = `<p class="empty">Không có lượt đặt nào ${st.status || st.channel || st.q ? 'khớp bộ lọc' : `ngày ${fmtDate(st.date)}`}.</p>`; return; }
+        if (list.length === 0) { $('#list').innerHTML = `<p class="empty">Không có đặt bàn nào ${st.status || st.channel || st.q ? 'khớp bộ lọc' : `ngày ${fmtDate(st.date)}`}.</p>`; return; }
         $('#list').innerHTML = `<table class="tbl-list"><thead><tr><th>Giờ</th><th>Bàn</th><th>Khách</th><th>Số khách</th><th>Kênh</th><th>Trạng thái</th><th>Ghi chú</th><th>Thao tác</th></tr></thead><tbody>${list.map((r) => {
           const s = statusOf(r); const late = lateText(r);
           return `<tr class="row-${s.c}">

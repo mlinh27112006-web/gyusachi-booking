@@ -109,7 +109,7 @@ function normalizeCode(raw) {
 }
 
 // ---- Nhân viên ----
-// Kênh của lượt đặt do nhân viên nhập: theo vai trò, còn quản lý trở lên chọn hotline hoặc fanpage.
+// Kênh của đặt bàn do nhân viên nhập: theo vai trò, còn quản lý trở lên chọn hotline hoặc fanpage.
 function staffChannel(user, requested) {
   if (user.role === 'hotline_staff') return 'hotline';
   if (user.role === 'fanpage_staff') return 'fanpage';
@@ -145,7 +145,7 @@ async function staffSlots(req, res, next) {
   } catch (err) { next(err); }
 }
 
-// Đặt bàn từ tin nhắn fanpage: gắn mã người nhắn (fbSenderId) để biết lượt đặt từ cuộc trò chuyện nào.
+// Đặt bàn từ tin nhắn fanpage: gắn mã người nhắn (fbSenderId) để biết đặt bàn từ cuộc trò chuyện nào.
 function fbSender(b, channel) {
   if (channel !== 'fanpage' || !b.fbSenderId) return null;
   const id = String(b.fbSenderId).trim();
@@ -158,17 +158,25 @@ async function staffCreate(req, res, next) {
   try {
     const b = body(req);
     const { party, start, holdMinutes } = await staffParse(b.date, b.time, b.party);
+    const hasTable = b.tableId !== undefined && b.tableId !== null && String(b.tableId).trim() !== '';
+    const rawPhone = String(b.phone || '').trim();
+    const phone = rawPhone ? rules.normalizePhone(rawPhone) : null;
+    const guestType = b.guestType === 'regular' ? 'regular' : (phone ? 'new' : 'walkin');
+    const typeTag = guestType === 'regular' ? '[Khách quen]' : (!phone ? '[Khách vãng lai - không SĐT]' : '[Khách mới]');
+    const baseNote = rules.validateNote(b.note);
+    const mergedNote = baseNote ? `${typeTag} ${baseNote}` : typeTag;
+
     const reservation = await reservationService.create({
       source: 'staff',
       channel: staffChannel(req.user, b.channel),
-      tableId: rules.validateId(b.tableId),
+      tableId: hasTable ? rules.validateId(b.tableId) : null,
       party, start, holdMinutes,
-      note: rules.validateNote(b.note),
+      note: mergedNote,
       lockToken: null,
-      customer: { name: rules.validateName(b.name), phone: rules.normalizePhone(b.phone) },
+      customer: { name: rules.validateName(b.name), phone },
       staffUser: req.user,
       externalUserId: fbSender(b, staffChannel(req.user, b.channel)),
-      rawRequest: { name: b.name, phone: b.phone, party: b.party, date: b.date, time: b.time, tableId: b.tableId, note: b.note },
+      rawRequest: { name: b.name, phone: phone || '', party: b.party, date: b.date, time: b.time, tableId: hasTable ? b.tableId : null, note: mergedNote, guestType },
     });
     res.status(201).json(reservation);
   } catch (err) { next(err); }
@@ -188,7 +196,7 @@ async function staffList(req, res, next) {
 }
 
 async function staffGet(req, res, next) {
-  try { res.json(await staffRes.get(rules.validateId(req.params.id, 'lượt đặt'))); } catch (err) { next(err); }
+  try { res.json(await staffRes.get(rules.validateId(req.params.id, 'đặt bàn'))); } catch (err) { next(err); }
 }
 
 // POST /api/staff/reservations/:id/:action  (arrive | release | no-show | cancel)
@@ -200,14 +208,14 @@ async function staffAction(req, res, next) {
     const perms = req.user.permissions || [];
     if (action === 'cancel') {
       if (!perms.includes('reservation.cancel') && !perms.includes('reservation.update_status')) {
-        throw new AppError(403, 'Bạn không có quyền hủy lượt đặt bàn', 'FORBIDDEN');
+        throw new AppError(403, 'Bạn không có quyền hủy đặt bàn bàn', 'FORBIDDEN');
       }
     } else if (!perms.includes('reservation.status.update') && !perms.includes('reservation.update_status')) {
       throw new AppError(403, 'Bạn không có quyền cập nhật trạng thái đặt bàn', 'FORBIDDEN');
     }
     const b = body(req);
     const reason = b.reason !== undefined ? String(b.reason).trim() : '';
-    res.json(await staffRes.transition(rules.validateId(req.params.id, 'lượt đặt'), action, req.user, { reason }));
+    res.json(await staffRes.transition(rules.validateId(req.params.id, 'đặt bàn'), action, req.user, { reason }));
   } catch (err) { next(err); }
 }
 
@@ -220,7 +228,7 @@ async function staffUpdate(req, res, next) {
     if (b.date !== undefined) input.date = String(b.date);
     if (b.time !== undefined) input.time = String(b.time);
     if (b.party !== undefined) input.party = b.party;
-    res.json(await staffRes.modify(rules.validateId(req.params.id, 'lượt đặt'), input, req.user));
+    res.json(await staffRes.modify(rules.validateId(req.params.id, 'đặt bàn'), input, req.user));
   } catch (err) { next(err); }
 }
 
