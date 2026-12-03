@@ -125,8 +125,8 @@ function staffChannel(user, requested) {
 async function staffParse(date, time, partyRaw) {
   const [settings, hours] = await Promise.all([getSettings(), getOpeningHours()]);
   const party = Number(partyRaw);
-  if (!Number.isInteger(party) || party < 1 || party > 20) {
-    throw new AppError(400, 'Số khách phải từ 1 đến 20', 'INVALID_PARTY');
+  if (!Number.isInteger(party) || party < 1 || party > 8) {
+    throw new AppError(400, 'Số khách phải từ 1 đến 8 (tối đa theo bàn lớn nhất 8 chỗ)', 'INVALID_PARTY');
   }
   const start = rules.validateSlot(date, time, settings, hours);
   return { party, start, holdMinutes: settings.hold_minutes };
