@@ -8,7 +8,6 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Noto+Serif+JP:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/site.css">
-  <link rel="stylesheet" href="/css/floorplan.css">
 </head>
 <body>
   <header class="top">
@@ -57,22 +56,9 @@
         </div>
 
         <div>
-          <section class="map-card" aria-labelledby="h-step2">
-            <div class="step-head"><span class="step-no" aria-hidden="true">2</span><h2 id="h-step2" data-i18n="step2"></h2></div>
-            <div class="floor-tabs" id="floor-tabs" role="group"></div>
-            <div class="plan" id="plan"><div class="plan-empty" data-i18n="pickTimeFirst"></div></div>
-            <ul class="legend" aria-label="Chú thích">
-              <li><span class="sw free"></span><span data-i18n="legendFree"></span></li>
-              <li><span class="sw mine"></span><span data-i18n="legendSelected"></span></li>
-              <li><span class="sw taken"></span><span data-i18n="legendTaken"></span></li>
-              <li><span class="sw off"></span><span data-i18n="legendOff"></span></li>
-            </ul>
-            <p class="hint" data-i18n="mapHint"></p>
-          </section>
-
-          <section class="step form-card" id="form-step" data-state="open" aria-labelledby="h-step3">
-            <div class="step-head"><span class="step-no" aria-hidden="true">3</span><h2 id="h-step3" data-i18n="step3"></h2></div>
-            <p class="hint" id="form-empty">Không bắt buộc chọn bàn ở bước 2 — nếu bỏ qua, hệ thống sẽ tự xếp bàn trống phù hợp.</p>
+          <section class="step" id="form-step" aria-labelledby="h-step2">
+            <div class="step-head"><span class="step-no" aria-hidden="true">2</span><h2 id="h-step2" data-i18n="step2Info"></h2></div>
+            <p class="hint" id="slot-summary" data-i18n="pickTimeAutoHint"></p>
             <form id="form" novalidate>
               <div class="fld">
                 <label for="f-name" data-i18n="fullName"></label>
@@ -91,11 +77,6 @@
               <div class="btn-row"><button class="btn" type="submit" id="submit" data-i18n="submit"></button></div>
             </form>
           </section>
-
-          <div class="hold-bar" id="hold-bar" role="status">
-            <span><strong id="hold-text"></strong></span>
-            <span class="time" id="hold-time"></span>
-          </div>
         </div>
       </div>
     </div>
@@ -117,7 +98,6 @@
   <div class="toast" id="toast" role="alert"></div>
 
   <script src="/js/i18n.js"></script>
-  <script src="/js/floorplan.js"></script>
   <script src="/js/book.js"></script>
   <script src="/js/footer.js"></script>
 </body>
