@@ -70,10 +70,10 @@
             <p class="hint" data-i18n="mapHint"></p>
           </section>
 
-          <section class="step form-card" id="form-step" data-state="locked" aria-labelledby="h-step3">
+          <section class="step form-card" id="form-step" data-state="open" aria-labelledby="h-step3">
             <div class="step-head"><span class="step-no" aria-hidden="true">3</span><h2 id="h-step3" data-i18n="step3"></h2></div>
-            <p class="empty" id="form-empty" data-i18n="selectTableFirst"></p>
-            <form id="form" novalidate hidden>
+            <p class="hint" id="form-empty">Không bắt buộc chọn bàn ở bước 2 — nếu bỏ qua, hệ thống sẽ tự xếp bàn trống phù hợp.</p>
+            <form id="form" novalidate>
               <div class="fld">
                 <label for="f-name" data-i18n="fullName"></label>
                 <input id="f-name" name="name" autocomplete="name" maxlength="100" required>

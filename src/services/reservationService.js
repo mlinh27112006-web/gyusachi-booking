@@ -88,7 +88,7 @@ async function pickAutoTable(client, start, holdMinutes, party) {
 async function createInTransaction(client, input) {
   let { source, channel, tableId, party, start, holdMinutes, note, lockToken, customer, staffUser, rawRequest, externalUserId } = input;
 
-  if (!tableId && source === 'staff') {
+  if (!tableId && (source === 'staff' || channel === 'website')) {
     tableId = await pickAutoTable(client, start, holdMinutes, party);
   }
 

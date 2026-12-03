@@ -65,22 +65,26 @@ async function releaseLock(req, res, next) {
   } catch (err) { next(err); }
 }
 
-// POST /api/reservations : khách tự đặt bàn trên website.
+// POST /api/reservations : khách đặt bàn trên website (chọn bàn trên sơ đồ là tùy chọn; bỏ qua thì tự xếp bàn trống phù hợp).
 async function createPublic(req, res, next) {
   try {
     const b = body(req);
     const { party, start, holdMinutes } = await parseSlot(b.date, b.time, b.party);
-    if (!rules.isUuid(b.lockToken)) throw new AppError(410, 'Hết thời gian giữ bàn. Vui lòng chọn lại bàn', 'LOCK_EXPIRED');
+    const hasTable = b.tableId !== undefined && b.tableId !== null && String(b.tableId).trim() !== '';
+    const lockToken = rules.isUuid(b.lockToken) ? b.lockToken : null;
+    if (hasTable && !lockToken) {
+      throw new AppError(410, 'Hết thời gian giữ bàn. Vui lòng chọn lại bàn', 'LOCK_EXPIRED');
+    }
     const reservation = await reservationService.create({
-      source: 'website',
+      source: hasTable ? 'website' : 'staff',
       channel: 'website',
-      tableId: rules.validateId(b.tableId),
+      tableId: hasTable ? rules.validateId(b.tableId) : null,
       party, start, holdMinutes,
       note: rules.validateNote(b.note),
-      lockToken: b.lockToken,
+      lockToken: hasTable ? lockToken : null,
       customer: { name: rules.validateName(b.name), phone: rules.normalizePhone(b.phone) },
       staffUser: null,
-      rawRequest: { name: b.name, phone: b.phone, party: b.party, date: b.date, time: b.time, tableId: b.tableId, note: b.note },
+      rawRequest: { name: b.name, phone: b.phone, party: b.party, date: b.date, time: b.time, tableId: hasTable ? b.tableId : null, note: b.note },
     });
     res.status(201).json(reservation);
   } catch (err) { next(err); }

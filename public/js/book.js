@@ -181,8 +181,12 @@
   }
 
   function showForm(on) {
-    $('form').hidden = !on; $('form-empty').hidden = on;
-    $('form-step').dataset.state = on ? 'open' : 'locked';
+    $('form').hidden = false;
+    $('form-empty').hidden = false;
+    $('form-empty').textContent = on
+      ? 'Đang giữ bàn đã chọn — bạn có thể bấm đổi bàn khác hoặc đặt ngay.'
+      : 'Không bắt buộc chọn bàn — nếu để trống, hệ thống sẽ tự xếp bàn trống phù hợp.';
+    $('form-step').dataset.state = 'open';
   }
 
   function startCountdown() {
@@ -215,7 +219,11 @@
 
   async function submit(ev) {
     ev.preventDefault();
-    if (state.submitting || !state.lock) return;
+    if (state.submitting) return;
+    if (!state.time) {
+      toast('Vui lòng chọn khung giờ trước khi đặt bàn.');
+      return;
+    }
     const name = $('f-name').value.trim(); const phone = $('f-phone').value.trim();
     fieldError('e-name', name ? '' : t('required', { field: t('fullName').toLowerCase() }));
     fieldError('e-phone', phone ? '' : t('required', { field: t('phone').toLowerCase() }));
@@ -225,7 +233,9 @@
     state.submitting = true; const btn = $('submit'); btn.disabled = true; btn.textContent = t('submitting');
     try {
       const r = await api('POST', '/api/reservations', {
-        date: state.date, time: state.time, party: state.party, tableId: state.lock.tableId, lockToken: state.lock.token,
+        date: state.date, time: state.time, party: state.party,
+        tableId: state.lock ? state.lock.tableId : undefined,
+        lockToken: state.lock ? state.lock.token : undefined,
         name, phone, note: $('f-note').value.trim(),
       });
       state.done = true; state.token = null; state.lock = null;
