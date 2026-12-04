@@ -89,7 +89,7 @@ async function pickAutoTable(client, start, holdMinutes, party) {
 }
 
 async function createInTransaction(client, input) {
-  let { source, channel, tableId, party, start, holdMinutes, note, lockToken, customer, staffUser, rawRequest, externalUserId } = input;
+  let { source, channel, tableId, party, start, holdMinutes, note, lockToken, seatNow, customer, staffUser, rawRequest, externalUserId } = input;
 
   if (!tableId && (source === 'staff' || channel === 'website')) {
     tableId = await pickAutoTable(client, start, holdMinutes, party);
@@ -154,10 +154,11 @@ async function createInTransaction(client, input) {
   );
 
   // Ràng buộc EXCLUDE trong cơ sở dữ liệu là chốt chặn cuối cùng chống trùng bàn.
+  const arrivedClause = seatNow && source === 'staff' ? 'now()' : 'NULL';
   const inserted = await client.query(
     `INSERT INTO reservations
-       (booking_code, customer_id, table_id, party_size, start_time, end_time, channel, note, created_by)
-     VALUES ($1, $2, $3, $4, $5::timestamptz, $5::timestamptz + make_interval(mins => $6::int), $7, $8, $9)
+       (booking_code, customer_id, table_id, party_size, start_time, end_time, channel, note, created_by, arrived_at)
+     VALUES ($1, $2, $3, $4, $5::timestamptz, $5::timestamptz + make_interval(mins => $6::int), $7, $8, $9, ${arrivedClause})
      RETURNING id`,
     [randomCode(), cust.rows[0].id, tableId, party, start, holdMinutes, channel, note, staffUser ? staffUser.id : null]
   );

@@ -97,6 +97,6 @@ async function build(from, to) {
   };
 }
 
-const CHANNELS_ORDER = ['website', 'hotline', 'fanpage'];
+const CHANNELS_ORDER = ['website', 'hotline', 'fanpage', 'walkin'];
 
 module.exports = { build };

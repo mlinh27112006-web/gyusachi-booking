@@ -3,7 +3,7 @@
   'use strict';
   const { esc } = Admin;
 
-  const CHANNEL = { website: 'Website', hotline: 'Hotline', fanpage: 'Fanpage' };
+  const CHANNEL = { website: 'Website', hotline: 'Hotline', fanpage: 'Fanpage', walkin: 'Trực tiếp tại quán' };
   const ACTIONS = [
     { key: 'arrive', path: 'arrive', label: 'Khách đã đến', cls: 'primary' },
     { key: 'release', path: 'release', label: 'Khách đã về', cls: 'primary' },
@@ -242,7 +242,7 @@
             <button type="button" class="btn sm" id="d-today">Hôm nay</button>
           </div>
           <select id="f-status" aria-label="Trạng thái"><option value="">Mọi trạng thái</option><option value="confirmed">Đã xác nhận (chờ và đang dùng bàn)</option><option value="completed">Đã về</option><option value="no_show">Không đến</option><option value="cancelled">Đã hủy</option></select>
-          <select id="f-channel" aria-label="Kênh"><option value="">Mọi kênh</option><option value="website">Website</option><option value="hotline">Hotline</option><option value="fanpage">Fanpage</option></select>
+          <select id="f-channel" aria-label="Kênh"><option value="">Mọi kênh</option><option value="website">Website</option><option value="hotline">Hotline</option><option value="fanpage">Fanpage</option><option value="walkin">Trực tiếp tại quán</option></select>
           <input type="search" id="f-q" placeholder="Tìm tên, số điện thoại, mã" aria-label="Tìm kiếm" maxlength="50">
           <button type="button" class="btn sm" id="f-reload">Làm mới</button>
         </div>

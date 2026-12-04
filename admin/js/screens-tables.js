@@ -75,7 +75,12 @@
         slots: [],
         busy: false,
       };
-      const needChannel = !['hotline_staff', 'fanpage_staff'].includes(Admin.user.role);
+      const role = Admin.user.role;
+      const chOptions = role === 'hotline_staff'
+        ? '<option value="hotline">Hotline</option><option value="walkin">Trực tiếp tại quán</option>'
+        : role === 'fanpage_staff'
+          ? '<option value="fanpage">Fanpage</option><option value="walkin">Trực tiếp tại quán</option>'
+          : '<option value="hotline">Hotline</option><option value="fanpage">Fanpage</option><option value="walkin">Trực tiếp tại quán</option>';
       root.innerHTML = `
         <div id="done" hidden></div>
         <form id="f" novalidate>
@@ -83,10 +88,16 @@
             <div class="form-row">${dateNavHtml(st.date)}
               <label>Giờ <select id="f-time"></select></label>
               <label>Số khách <input type="number" id="f-party" min="1" max="8" value="${Math.min(8, Math.max(1, st.party))}" inputmode="numeric"></label>
-              ${needChannel ? `<label>Kênh <select id="f-ch"><option value="hotline">Hotline</option><option value="fanpage">Fanpage</option></select></label>` : ''}
+              <label>Kênh <select id="f-ch">${chOptions}</select></label>
+            </div>
+            <div id="walkin-seat-wrap" style="margin-top:8px" hidden>
+              <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer">
+                <input type="checkbox" id="f-seat-now" style="width:auto">
+                <span>Khách nhận bàn ngồi ngay bây giờ (đánh dấu trạng thái "Đang dùng bàn")</span>
+              </label>
             </div>
             <div id="slot-cap-banner" class="notice" style="margin-top:10px" aria-live="polite"></div>
-            <p class="hint" id="auto-table-hint" style="margin-top:8px">Hệ thống tự động sắp xếp bàn trống phù hợp sức chứa (nếu hết bàn vừa sẽ tự ghép sang bàn lớn hơn còn trống).</p>
+            <p class="hint" id="auto-table-hint" style="margin-top:8px">Hệ thống tự động sắp xếp bàn trống phù hợp sức chứa và khóa bàn đã đặt để cập nhật ngay số bàn còn trống.</p>
           </section>
           <section class="panel"><div class="panel-head"><h2>2. Thông tin khách</h2></div>
             <div class="form-grid">
@@ -102,8 +113,13 @@
       const $ = (s) => root.querySelector(s);
       let dead = false; let reqId = 0; let poll = null;
 
-      const channel = () => (needChannel ? $('#f-ch').value : (Admin.user.role === 'fanpage_staff' ? 'fanpage' : 'hotline'));
-      const syncFb = () => { $('#fb-wrap').hidden = channel() !== 'fanpage'; };
+      const channel = () => $('#f-ch').value;
+      const syncChannelFields = () => {
+        const ch = channel();
+        $('#fb-wrap').hidden = ch !== 'fanpage';
+        $('#walkin-seat-wrap').hidden = ch !== 'walkin';
+        if (ch !== 'walkin' && $('#f-seat-now')) $('#f-seat-now').checked = false;
+      };
 
       async function loadAll(keepTime) {
         const my = ++reqId;
@@ -176,17 +192,21 @@
           else renderCapacityBanner();
         }, 300);
       });
-      if (needChannel) $('#f-ch').addEventListener('change', syncFb);
-      if (pre && pre.fbSenderId) { if (needChannel) $('#f-ch').value = 'fanpage'; $('#f-fb').value = pre.fbSenderId; }
-      syncFb();
+      $('#f-ch').addEventListener('change', syncChannelFields);
+      if (pre && pre.fbSenderId) {
+        if ($('#f-ch').querySelector('option[value="fanpage"]')) $('#f-ch').value = 'fanpage';
+        $('#f-fb').value = pre.fbSenderId;
+      }
+      syncChannelFields();
 
       async function submit(ev) {
         ev.preventDefault(); if (st.busy) return;
         const err = $('#f-err'); err.textContent = '';
         const rawName = $('#f-name').value.trim();
         const rawPhone = $('#f-phone').value.trim();
+        const ch = channel();
         const body = {
-          channel: channel(),
+          channel: ch,
           date: st.date,
           time: st.time,
           party: st.party,
@@ -195,7 +215,8 @@
           phone: rawPhone || undefined,
           note: $('#f-note').value.trim() || undefined,
         };
-        if (channel() === 'fanpage' && $('#f-fb').value.trim()) body.fbSenderId = $('#f-fb').value.trim();
+        if (ch === 'walkin' && $('#f-seat-now') && $('#f-seat-now').checked) body.seatNow = true;
+        if (ch === 'fanpage' && $('#f-fb').value.trim()) body.fbSenderId = $('#f-fb').value.trim();
         st.busy = true; $('#f-go').disabled = true;
         try {
           const r = await Admin.api('POST', '/api/staff/reservations', body);
@@ -210,10 +231,14 @@
       function showDone(r, body) {
         const done = $('#done'); done.hidden = false; $('#f').hidden = true;
         const phoneDisp = body.phone ? esc(body.phone) : 'Không có SĐT';
+        const chLabel = { hotline: 'Hotline', fanpage: 'Fanpage', walkin: 'Trực tiếp tại quán' }[body.channel] || body.channel;
+        const statusHint = body.seatNow
+          ? `Bàn <strong>${esc(r.tableCode.toUpperCase())}</strong> (tầng ${r.floor}) đã được chốt và chuyển sang trạng thái <strong>Đang dùng bàn</strong>.`
+          : `Bàn <strong>${esc(r.tableCode.toUpperCase())}</strong> (tầng ${r.floor}) đã được giữ chỗ và trừ khỏi quỹ bàn trống khung giờ ${esc(st.time)}.`;
         done.innerHTML = `<section class="panel ok-panel"><h2>Đã tạo đặt bàn</h2>
           <p class="code" aria-label="Mã đặt bàn">${esc(r.bookingCode)}</p>
-          <p><strong>${esc(body.name)}</strong> · ${phoneDisp}<br>${R.fmtDate(st.date)} lúc ${esc(st.time)} · ${st.party} khách · bàn ${esc(r.tableCode.toUpperCase())} (tầng ${r.floor})</p>
-          <p class="hint">Đọc mã này cho khách để tra cứu hoặc hủy đặt bàn trên website.</p>
+          <p><strong>${esc(body.name)}</strong> · ${phoneDisp} · Kênh: ${esc(chLabel)}<br>${R.fmtDate(st.date)} lúc ${esc(st.time)} · ${st.party} khách · bàn ${esc(r.tableCode.toUpperCase())} (tầng ${r.floor})</p>
+          <p class="hint">${statusHint}</p>
           <div class="acts"><button type="button" class="btn primary" id="again">Tạo đặt bàn khác</button><a class="btn" href="#/reservations">Xem danh sách đặt bàn</a></div></section>`;
         Admin.toast(`Đã tạo ${r.bookingCode}`, true);
         done.querySelector('#again').addEventListener('click', () => { Admin.prefill = null; Admin.go('create', true); });

@@ -97,7 +97,7 @@ CREATE TABLE reservations (
     end_time      timestamptz NOT NULL,
     status        varchar(12) NOT NULL DEFAULT 'confirmed'
                   CHECK (status IN ('confirmed', 'completed', 'no_show', 'cancelled')),
-    channel       varchar(10) NOT NULL CHECK (channel IN ('website', 'hotline', 'fanpage')),
+    channel       varchar(10) NOT NULL CHECK (channel IN ('website', 'hotline', 'fanpage', 'walkin')),
     note          text,
     created_by    integer REFERENCES staff(id),     -- NULL khi khách tự đặt trên website
     arrived_at    timestamptz,                      -- nhân viên bấm "khách đã đến"
@@ -234,7 +234,7 @@ $$;
 CREATE TABLE channel_logs (
     id               bigserial PRIMARY KEY,
     reservation_id   integer REFERENCES reservations(id) ON DELETE SET NULL,
-    channel          varchar(10) NOT NULL CHECK (channel IN ('website', 'hotline', 'fanpage')),
+    channel          varchar(10) NOT NULL CHECK (channel IN ('website', 'hotline', 'fanpage', 'walkin')),
     direction        varchar(3)  NOT NULL DEFAULT 'in' CHECK (direction IN ('in', 'out')),
     external_user_id text,             -- PSID của người nhắn trên Facebook
     message_text     text,

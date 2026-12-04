@@ -113,12 +113,13 @@ function normalizeCode(raw) {
 }
 
 // ---- Nhân viên ----
-// Kênh của đặt bàn do nhân viên nhập: theo vai trò, còn quản lý trở lên chọn hotline hoặc fanpage.
+// Kênh của đặt bàn do nhân viên nhập: hỗ trợ hotline, fanpage và trực tiếp tại quán (walkin).
 function staffChannel(user, requested) {
+  if (requested === 'walkin') return 'walkin';
   if (user.role === 'hotline_staff') return 'hotline';
   if (user.role === 'fanpage_staff') return 'fanpage';
   if (requested === 'hotline' || requested === 'fanpage') return requested;
-  throw new AppError(400, 'Vui lòng chọn kênh: hotline hoặc fanpage', 'INVALID_CHANNEL');
+  throw new AppError(400, 'Vui lòng chọn kênh: hotline, fanpage hoặc trực tiếp tại quán', 'INVALID_CHANNEL');
 }
 
 // Nhân viên được đặt hộ khách, không bị giới hạn số khách online nhưng vẫn theo giờ mở cửa.
@@ -171,17 +172,20 @@ async function staffCreate(req, res, next) {
     const phone = rawPhone ? rules.normalizePhone(rawPhone) : null;
     const cleanNote = rules.validateNote(b.note);
 
+    const ch = staffChannel(req.user, b.channel);
+    const seatNow = ch === 'walkin' && Boolean(b.seatNow);
     const reservation = await reservationService.create({
       source: 'staff',
-      channel: staffChannel(req.user, b.channel),
+      channel: ch,
       tableId: hasTable ? rules.validateId(b.tableId) : null,
       party, start, holdMinutes,
       note: cleanNote,
       lockToken: null,
+      seatNow,
       customer: { name: rules.validateName(b.name), phone },
       staffUser: req.user,
-      externalUserId: fbSender(b, staffChannel(req.user, b.channel)),
-      rawRequest: { name: b.name, phone: phone || '', party: b.party, date: b.date, time: b.time, tableId: hasTable ? b.tableId : null, note: cleanNote },
+      externalUserId: fbSender(b, ch),
+      rawRequest: { name: b.name, phone: phone || '', party: b.party, date: b.date, time: b.time, tableId: hasTable ? b.tableId : null, note: cleanNote, seatNow },
     });
     res.status(201).json(reservation);
   } catch (err) { next(err); }

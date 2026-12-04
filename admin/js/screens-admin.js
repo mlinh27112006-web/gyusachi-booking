@@ -4,7 +4,7 @@
   const { esc } = Admin;
   const R = Admin.res;
   const errText = (e) => (e && e.message) || 'Có lỗi xảy ra';
-  const CH = { website: 'Website', hotline: 'Hotline', fanpage: 'Fanpage' };
+  const CH = { website: 'Website', hotline: 'Hotline', fanpage: 'Fanpage', walkin: 'Trực tiếp tại quán' };
 
   // ---------- Báo cáo ----------
   function bars(rows, valueKey, labelFn, valueFn, max) {

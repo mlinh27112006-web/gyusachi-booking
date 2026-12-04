@@ -5,7 +5,7 @@ const rules = require('./bookingRules');
 
 const LOCAL = "'Asia/Ho_Chi_Minh'";
 const STATUSES = ['confirmed', 'completed', 'no_show', 'cancelled'];
-const CHANNELS = ['website', 'hotline', 'fanpage'];
+const CHANNELS = ['website', 'hotline', 'fanpage', 'walkin'];
 
 const SELECT_SQL = `
   SELECT r.id, r.booking_code, r.status, r.channel, r.party_size, r.note, r.table_id,
