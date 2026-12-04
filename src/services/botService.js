@@ -152,7 +152,7 @@ function slotRanges(slots, step) {
 }
 const phoneFmt = (p) => String(p).replace(/^(\d{4})(\d{3})(\d{3})$/, '$1 $2 $3');
 
-const summary = (s) => `• ${s.party} khách\n• ${fmtDate(s.date)}, ${s.time}\n• Bàn ${s.tableCode.toUpperCase()} (tầng ${s.floor})\n• ${s.name} – ${s.phone}`;
+const summary = (s) => `• ${s.party} khách\n• ${fmtDate(s.date)}, ${s.time}\n• ${s.name} – ${s.phone}`;
 
 async function handle(senderId, rawText, opts = {}) {
   const original = String(rawText || '').trim();
@@ -246,7 +246,7 @@ async function handle(senderId, rawText, opts = {}) {
   if (!s.name || !s.phone) {
     s.asking = 'contact';
     const need = !s.name && !s.phone ? 'họ tên và số điện thoại' : !s.name ? 'họ tên' : 'số điện thoại';
-    return { text: `Dạ còn bàn ${s.tableCode.toUpperCase()} (tầng ${s.floor}) cho ${s.party} khách, ${fmtDate(s.date)} lúc ${s.time}. Anh/chị cho em xin ${need} để giữ bàn ạ.` };
+    return { text: `Dạ còn chỗ cho ${s.party} khách, ${fmtDate(s.date)} lúc ${s.time}. Anh/chị cho em xin ${need} để giữ chỗ ạ.` };
   }
 
   s.stage = 'confirm';
@@ -271,7 +271,7 @@ async function finish(senderId, s, settings, hours) {
       s.tableCode = null; s.stage = 'slots';
       const { table } = await findTable(s, settings, hours).catch(() => ({ table: null }));
       if (table) { s.tableId = table.id; s.tableCode = table.code; s.floor = table.floor; s.stage = 'confirm';
-        return { text: `Dạ bàn vừa được khách khác đặt mất rồi ạ. Em đổi sang bàn ${table.code.toUpperCase()} (tầng ${table.floor}) cùng giờ nhé. Anh/chị nhắn "ok" để em chốt ạ.` }; }
+        return { text: `Dạ khung giờ này vẫn còn chỗ cho ${s.party} khách ạ. Anh/chị nhắn "ok" để em chốt giữ chỗ nhé.` }; }
       const alt = await nearestSlots(s.date, s.time, s.party, settings, hours);
       s.time = null; s.asking = 'time';
       return { text: alt.length ? `Dạ giờ đó vừa hết bàn ạ. Các giờ còn bàn: ${alt.join(', ')}. Anh/chị chọn giờ nào ạ?` : `Dạ ngày đó vừa hết bàn, anh/chị gọi hotline ${phoneFmt(settings.hotline)} giúp em nhé ạ.` };

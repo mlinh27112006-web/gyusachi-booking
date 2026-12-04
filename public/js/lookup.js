@@ -36,7 +36,7 @@
     const st = $('r-status'); st.textContent = t(STATUS_KEY[d.status] || 'stConfirmed'); st.dataset.s = d.status;
     const rows = [
       ['rName', d.customerName], ['rWhen', t('rWhenVal', { from: d.start.slice(11), to: d.end.slice(11), date: `${d.start.slice(8, 10)}/${d.start.slice(5, 7)}/${d.start.slice(0, 4)}` })],
-      ['rTable', t('rTableVal', { code: d.tableCode.toUpperCase(), floor: d.floor })], ['rParty', `${d.partySize} ${t('guestsUnit')}`],
+['rParty', `${d.partySize} ${t('guestsUnit')}`],
     ];
     if (d.note) rows.push(['note', d.note]);
     const dl = $('recap'); dl.textContent = '';

@@ -249,7 +249,6 @@
         to: r.end.slice(11),
         date: `${r.start.slice(8, 10)}/${r.start.slice(5, 7)}/${r.start.slice(0, 4)}`,
       })],
-      ['rTable', t('rTableVal', { code: String(r.tableCode || '').toUpperCase(), floor: r.floor })],
       ['rParty', `${r.partySize} ${t('guestsUnit')}`],
     ];
     const dl = $('recap');

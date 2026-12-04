@@ -15,21 +15,24 @@ const DETAIL_SQL = `
     JOIN dining_tables t ON t.id = r.table_id
     JOIN customers c ON c.id = r.customer_id`;
 
-function toDto(row) {
-  return {
+function toDto(row, includeTable = false) {
+  const dto = {
     bookingCode: row.booking_code,
     status: row.status,
     channel: row.channel,
     partySize: row.party_size,
     note: row.note,
-    tableCode: row.table_code,
-    floor: row.floor,
     customerName: row.customer_name,
     start: row.start_local,
     end: row.end_local,
-    // Khách chỉ tự hủy được khi lượt còn hiệu lực và nhân viên chưa ghi nhận khách đã đến.
+    // Khách chỉ tự hủy được khi đặt bàn còn hiệu lực và nhân viên chưa ghi nhận khách đã đến.
     canCancel: row.status === 'confirmed' && row.arrived_at == null,
   };
+  if (includeTable) {
+    dto.tableCode = row.table_code;
+    dto.floor = row.floor;
+  }
+  return dto;
 }
 
 const randomCode = () => `GYU-${String(crypto.randomInt(0, 10000)).padStart(4, '0')}`;
@@ -175,7 +178,7 @@ async function createInTransaction(client, input) {
   if (lockToken) await client.query('DELETE FROM table_locks WHERE lock_token = $1::uuid', [lockToken]);
 
   const detail = await client.query(`${DETAIL_SQL} WHERE r.id = $1`, [reservationId]);
-  return toDto(detail.rows[0]);
+  return toDto(detail.rows[0], source === 'staff');
 }
 
 // Khách tra cứu bằng số điện thoại và mã đặt bàn.
