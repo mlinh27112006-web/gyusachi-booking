@@ -106,8 +106,15 @@
     title: 'Nhân viên', permission: 'staff.view',
     render(root) {
       const canEdit = Admin.can('staff.create');
+      const canAdmin = Admin.can('staff.create_admin');
+      const scopeHint = canAdmin
+        ? 'Chủ nhà hàng: toàn quyền tạo, sửa và khóa tài khoản quản trị viên kỹ thuật lẫn nhân viên vận hành.'
+        : canEdit
+          ? 'Quản trị viên kỹ thuật: hỗ trợ tạo, đặt lại mật khẩu và khóa tài khoản vận hành (quản lý, nhân viên); không chỉnh sửa được chủ nhà hàng hoặc quản trị viên khác.'
+          : '';
       root.innerHTML = `
         <div class="toolbar"><strong>Tài khoản nhân viên</strong><span class="spacer"></span>${canEdit ? '<button type="button" class="btn primary sm" id="s-add">Thêm nhân viên</button>' : ''}</div>
+        ${scopeHint ? `<p class="hint" style="margin:0 0 12px">${esc(scopeHint)}</p>` : ''}
         <div class="table-wrap" id="s-list"></div>`;
       const $ = (s) => root.querySelector(s);
       let dead = false; let members = []; let roles = [];

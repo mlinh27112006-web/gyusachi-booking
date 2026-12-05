@@ -50,13 +50,13 @@ Nếu bạn đã tạo CSDL từ phiên bản cũ (trước bước "khách đã
 
 Mật khẩu chung `Gyu@2026` (chỉ để phát triển và demo; đổi bằng "Đổi mật khẩu" ở góc dưới menu trước khi dùng thật).
 
-| Tài khoản | Vai trò | Xem và tạo đặt bàn, đổi trạng thái | Sơ đồ bàn | Báo cáo | Facebook | Nhân viên, Nhật ký |
+| Tài khoản | Vai trò | Đặt bàn & Timeline bàn | Facebook | Báo cáo | Nhân viên | Nhật ký |
 |---|---|---|---|---|---|---|
-| `owner` | Chủ nhà hàng | có | có | có | có | có (tạo được admin) |
-| `admin` | Quản trị viên | có | có | có | có | có |
-| `manager` | Quản lý | có | có | có | có | không |
-| `hotline` | Nhân viên hotline | có | có | không | không | không |
-| `fanpage` | Nhân viên fanpage | có | có | không | có | không |
+| `owner` | Chủ nhà hàng | có | có | có | toàn quyền (gồm admin) | không |
+| `admin` | Quản trị viên (Kỹ thuật) | có | có | không | chỉ nhân viên vận hành | có |
+| `manager` | Quản lý | có | có | có | không | không |
+| `hotline` | Nhân viên hotline | có | không | không | không | không |
+| `fanpage` | Nhân viên fanpage | có | có | không | không | không |
 
 Quy tắc nhân viên: không ai tạo hoặc sửa được owner; chỉ owner tạo, sửa, khóa admin; không tự khóa hoặc tự đổi vai trò của mình; mật khẩu 8 đến 72 ký tự gồm cả chữ và số; tên đăng nhập gồm chữ thường, số và `. _ -` (3 đến 30 ký tự). Menu quản trị chỉ hiện các màn hình mà vai trò được phép.
 
@@ -167,7 +167,7 @@ Hạn chế cần biết khi triển khai thật:
 
 Quy tắc: không ai tạo hoặc sửa được owner; chỉ owner tạo, sửa, khóa admin; không tự khóa hoặc tự đổi vai trò của mình; khóa tài khoản có hiệu lực ngay; mật khẩu 8-72 ký tự gồm chữ và số.
 
-### API báo cáo thống kê (quyền `report.view`: owner, admin, manager)
+### API báo cáo thống kê (quyền `report.view`: owner, manager)
 `GET /api/staff/reports?from=YYYY-MM-DD&to=YYYY-MM-DD` (mặc định 30 ngày gần nhất, tối đa 92 ngày). Trả về:
 - `summary`: tổng lượt, số lượt theo trạng thái, số khách dự kiến, số khách trung bình, tỷ lệ hủy, tỷ lệ không đến (tính trên các lượt không hủy), mức lấp đầy (phút-ghế đã đặt chia cho 92 ghế nhân số phút mở cửa)
 - `byDay`, `byChannel` (luôn đủ website, hotline, fanpage), `byHour` + `peakHour` (không tính lượt hủy), `byTable` (số lượt, số phút giữ bàn, tỷ lệ sử dụng), `topNoShowCustomers`
@@ -208,8 +208,8 @@ Từ khóa khớp không phân biệt hoa thường và dấu, theo từ nguyên
 - Có thể đổi mật khẩu ngay trong trang. Trên điện thoại, bảng chuyển thành dạng thẻ.
 - **Tạo đặt bàn hộ**: chọn ngày, giờ, số khách, chọn bàn trên sơ đồ 2 tầng, nhập tên, số điện thoại, ghi chú. Quản lý trở lên chọn kênh hotline hoặc fanpage; nhân viên hotline/fanpage tự theo vai trò. Đặt xong hiện mã `GYU-xxxx` để đọc cho khách. Nếu bàn vừa bị người khác đặt thì báo lỗi và sơ đồ tự cập nhật.
 - **Sơ đồ bàn**: xem từng giờ trong ngày, bàn trống / đã đặt chờ khách / đang dùng bàn; bấm bàn để xem khách và dùng các nút thao tác, hoặc bấm "Đặt bàn này" để sang màn tạo đặt bàn với bàn đã chọn sẵn.
-- **Báo cáo** (owner, admin, manager): chọn nhanh 7/30/90 ngày hoặc tự chọn khoảng ngày (tối đa 92 ngày); thẻ tổng quan, theo kênh, giờ cao điểm, theo ngày, mức dùng từng bàn, khách hay không đến.
+- **Báo cáo** (owner, manager): chọn nhanh 7/30/90 ngày hoặc tự chọn khoảng ngày (tối đa 92 ngày); thẻ tổng quan, theo kênh, giờ cao điểm, theo ngày, mức dùng từng bàn, khách hay không đến.
 - **Nhân viên** (owner, admin): thêm tài khoản, sửa họ tên/vai trò, đặt lại mật khẩu, khóa/mở khóa (khóa có hiệu lực ngay). Không sửa được owner và chính mình; chỉ owner sửa được admin.
 - **Tin nhắn Facebook** (owner, admin, manager, fanpage): danh sách cuộc trò chuyện, xem tin, nhân viên nhắn trả lời, nút "Thử tin nhắn mô phỏng", nút "Đặt bàn cho khách này" (mở màn tạo đặt bàn với mã người nhắn đã điền sẵn); thẻ "Kịch bản trả lời tự động" để thêm, sửa, bật/tắt, xóa từ khóa. Gửi lên Facebook thật khi đã điền `FB_PAGE_ACCESS_TOKEN`, nếu không thì chỉ lưu lại; đầu màn hình có dải thông báo cho biết đã nối chưa.
-- **Nhật ký** (owner, admin): lọc theo ngày, loại thao tác (đặt bàn, nhân viên, Facebook), nhân viên, mã đối tượng; 50 dòng mỗi trang; chỉ xem, không sửa hoặc xóa được.
+- **Nhật ký** (admin): lọc theo ngày, loại thao tác (đặt bàn, nhân viên, Facebook), nhân viên, mã đối tượng; 50 dòng mỗi trang; chỉ xem, không sửa hoặc xóa được.
 - Đủ 8 màn hình quản trị.

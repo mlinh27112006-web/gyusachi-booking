@@ -87,13 +87,12 @@ JOIN (VALUES
  ('owner','reservation.status.update'), ('owner','reservation.details.update'), ('owner','reservation.cancel'),
  ('owner','report.view'), ('owner','report.export'),
  ('owner','facebook.conversation'), ('owner','facebook.script.view'), ('owner','facebook.script.manage'),
- ('owner','staff.view'), ('owner','staff.create'), ('owner','staff.create_admin'), ('owner','audit.view'),
+ ('owner','staff.view'), ('owner','staff.create'), ('owner','staff.create_admin'),
 
  ('admin','table.view'), ('admin','reservation.view'), ('admin','reservation.create'),
  ('admin','reservation.status.update'), ('admin','reservation.details.update'), ('admin','reservation.cancel'),
- ('admin','report.view'), ('admin','report.export'),
  ('admin','facebook.conversation'), ('admin','facebook.script.view'), ('admin','facebook.script.manage'),
- ('admin','staff.view'), ('admin','staff.create'), ('admin','staff.create_admin'), ('admin','audit.view'),
+ ('admin','staff.view'), ('admin','staff.create'), ('admin','audit.view'),
 
  ('manager','table.view'), ('manager','reservation.view'), ('manager','reservation.create'),
  ('manager','reservation.status.update'), ('manager','reservation.details.update'), ('manager','reservation.cancel'),
