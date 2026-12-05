@@ -96,7 +96,7 @@
           const suffix = isCur ? ' (hiện tại)' : (!tb.selectable ? (tb.capacity < p ? ' (không đủ chỗ)' : ' (đã có khách/khóa)') : '');
           return `<option value="${tb.id}"${String(tb.id) === keepT ? ' selected' : ''}${ok ? '' : ' disabled'}>Bàn ${esc(tb.code.toUpperCase())} – Tầng ${tb.floor} (${tb.capacity} chỗ)${suffix}</option>`;
         }).join('');
-      } catch (e) { err.textContent = (e && e.message) || 'Lỗi tải sơ đồ bàn'; }
+      } catch (e) { err.textContent = (e && e.message) || 'Lỗi tải danh sách bàn'; }
     });
     form.party.addEventListener('change', refreshSlotsAndTables);
 
