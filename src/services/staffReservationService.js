@@ -104,7 +104,7 @@ async function list({ date, status, channel, q }) {
   if (status) { params.push(status); where += ` AND r.status = $${params.length}`; }
   if (channel) { params.push(channel); where += ` AND r.channel = $${params.length}`; }
   if (q) {
-    params.push(`%${q.replace(/[%_\]/g, '\$&')}%`);
+    params.push(`%${q.replace(/[%_\\]/g, '\\$&')}%`);
     where += ` AND (c.full_name ILIKE $${params.length} OR c.phone LIKE $${params.length} OR r.booking_code ILIKE $${params.length})`;
   }
   const { rows } = await db.query(`${SELECT_SQL} WHERE ${where} ORDER BY r.start_time, t.code`, params);
