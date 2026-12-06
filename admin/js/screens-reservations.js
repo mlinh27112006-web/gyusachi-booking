@@ -48,8 +48,8 @@
       <p style="margin:0 0 10px">Khách <strong>${esc(r.customerName)}</strong> (${esc(r.customerPhone)})</p>
       <label>Ngày đến<input type="date" name="date" value="${esc(curDate)}" min="${today()}" max="${addDays(today(), 7)}"></label>
       <label>Giờ hẹn<select name="time"><option value="${esc(curTime)}">${esc(curTime)}</option></select></label>
-      <label>Số khách (1–8)<input type="number" name="party" min="1" max="8" value="${r.partySize}"></label>
-      <label>Bàn<select name="tableId"><option value="${r.tableId}">Bàn ${esc(r.tableCode.toUpperCase())} (Tầng ${r.floor})</option></select></label>
+      <label>Số khách (1–92)<input type="number" name="party" min="1" max="92" value="${r.partySize}"></label>
+      <label>Bàn<select name="tableId"><option value="${r.isGroup ? 'auto' : r.tableId}">${r.isGroup ? `Tự động ghép bàn (${r.tableCode.toUpperCase()})` : `Bàn ${esc(r.tableCode.toUpperCase())} (Tầng ${r.floor})`}</option></select></label>
       <p class="err" role="alert"></p>
       <div class="dlg-actions"><button type="button" class="btn" data-x>Đóng</button><button type="submit" class="btn primary">Lưu thay đổi</button></div>
     </form>`;
@@ -68,10 +68,14 @@
         const wantTime = slots.includes(selTime.value) ? selTime.value : (slots.includes(curTime) ? curTime : (slots[0] || curTime));
         selTime.innerHTML = slots.map((t) => `<option value="${esc(t)}"${t === wantTime ? ' selected' : ''}>${esc(t)}</option>`).join('');
 
+        if (p > 8 || r.isGroup) {
+          selTable.innerHTML = `<option value="auto" selected>Tự động ghép bàn phù hợp (${p} khách)</option>`;
+          return;
+        }
         const mRes = await Admin.api('GET', `/api/staff/tables/map?date=${encodeURIComponent(d)}&time=${encodeURIComponent(wantTime)}&party=${encodeURIComponent(p)}`);
         const tables = (mRes && mRes.tables) || [];
         selTable.innerHTML = tables.map((tb) => {
-          const isCur = tb.id === r.tableId && d === curDate && wantTime === curTime;
+          const isCur = !r.isGroup && tb.id === r.tableId && d === curDate && wantTime === curTime;
           const ok = isCur || tb.selectable;
           const suffix = isCur ? ' (hiện tại)' : (!tb.selectable ? (tb.capacity < p ? ' (không đủ chỗ)' : ' (đã có khách/khóa)') : '');
           return `<option value="${tb.id}"${String(tb.id) === keepT ? ' selected' : ''}${ok ? '' : ' disabled'}>Bàn ${esc(tb.code.toUpperCase())} – Tầng ${tb.floor} (${tb.capacity} chỗ)${suffix}</option>`;
@@ -87,11 +91,15 @@
       const p = Number(form.party.value) || r.partySize;
       const t = selTime.value || curTime;
       try {
+        if (p > 8 || r.isGroup) {
+          selTable.innerHTML = `<option value="auto" selected>Tự động ghép bàn phù hợp (${p} khách)</option>`;
+          return;
+        }
         const mRes = await Admin.api('GET', `/api/staff/tables/map?date=${encodeURIComponent(d)}&time=${encodeURIComponent(t)}&party=${encodeURIComponent(p)}`);
         const tables = (mRes && mRes.tables) || [];
         const keepT = selTable.value || String(r.tableId);
         selTable.innerHTML = tables.map((tb) => {
-          const isCur = tb.id === r.tableId && d === curDate && t === curTime;
+          const isCur = !r.isGroup && tb.id === r.tableId && d === curDate && t === curTime;
           const ok = isCur || tb.selectable;
           const suffix = isCur ? ' (hiện tại)' : (!tb.selectable ? (tb.capacity < p ? ' (không đủ chỗ)' : ' (đã có khách/khóa)') : '');
           return `<option value="${tb.id}"${String(tb.id) === keepT ? ' selected' : ''}${ok ? '' : ' disabled'}>Bàn ${esc(tb.code.toUpperCase())} – Tầng ${tb.floor} (${tb.capacity} chỗ)${suffix}</option>`;
@@ -107,12 +115,14 @@
       const btn = form.querySelector('[type=submit]');
       btn.disabled = true;
       try {
-        await Admin.api('PATCH', `/api/staff/reservations/${r.id}`, {
+        const patchBody = {
           date: form.date.value,
           time: selTime.value,
           party: Number(form.party.value),
-          tableId: Number(selTable.value),
-        });
+        };
+        if (selTable.value === 'auto') patchBody.autoReassign = true;
+        else patchBody.tableId = Number(selTable.value);
+        await Admin.api('PATCH', `/api/staff/reservations/${r.id}`, patchBody);
         Admin.toast(`Đã cập nhật đặt bàn ${r.bookingCode} (nhớ báo lại cho khách)`, true);
         dlg.close();
         if (onSaved) onSaved();
@@ -265,9 +275,9 @@
           const s = statusOf(r); const late = lateText(r);
           return `<tr class="row-${s.c}">
             <td data-l="Giờ"><strong>${esc(r.start.slice(11))}</strong><small>đến ${esc(r.end.slice(11))}</small></td>
-            <td data-l="Bàn"><strong>${esc(r.tableCode.toUpperCase())}</strong><small>tầng ${r.floor}</small></td>
+            <td data-l="Bàn"><strong>${esc(r.tableCode.toUpperCase())}</strong><small>tầng ${esc(r.floor)}${r.isGroup ? ` · ghép ${r.tables.length} bàn` : ''}</small></td>
             <td data-l="Khách">${esc(r.customerName)}<small>${esc(r.customerPhone)}${r.noShowCount > 0 ? ` <span class="ns" title="Số lần không đến">không đến ${r.noShowCount} lần</span>` : ''}</small><small>${esc(r.bookingCode)}</small></td>
-            <td data-l="Số khách">${r.partySize}</td>
+            <td data-l="Số khách">${r.partySize}${r.isGroup ? `<small>${r.tables.map((t) => `${esc(t.code.toUpperCase())}: ${t.seats}`).join(', ')}</small>` : ''}</td>
             <td data-l="Kênh">${CHANNEL[r.channel]}${r.createdBy ? `<small>${esc(r.createdBy)}</small>` : ''}</td>
             <td data-l="Trạng thái"><span class="badge ${s.c}">${s.t}</span>${late ? `<small class="late">${esc(late)}</small>` : ''}${r.arrivedAt && r.status === 'confirmed' ? `<small>đến lúc ${esc(r.arrivedAt.slice(11))}</small>` : ''}${r.releasedAt ? `<small>về lúc ${esc(r.releasedAt.slice(11))}</small>` : ''}</td>
             <td data-l="Ghi chú" class="note">${esc(r.note || '')}</td>

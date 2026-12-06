@@ -14,7 +14,7 @@ INSERT INTO settings (key, value, description) VALUES
  ('slot_step_minutes',          '30',                          'Bước chọn giờ (phút)'),
  ('last_seating_before_close',  '60',                          'Nhận khách muộn nhất trước giờ đóng ca (phút)'),
  ('booking_window_days',        '7',                           'Cho đặt trước tối đa bao nhiêu ngày'),
- ('max_online_party_size',      '8',                           'Số khách tối đa khi đặt trên website'),
+ ('max_online_party_size',      '92',                           'Số khách tối đa khi đặt trên website'),
  ('soft_lock_ttl_seconds',      '300',                         'Thời gian giữ bàn tạm khi khách đang điền form (giây)'),
  ('cleanup_minutes',            '15',                          'Thời gian dọn bàn sau khi khách về, rồi mới mở cho khách mới (phút)'),
  ('arrive_early_minutes',       '60',                          'Cho bấm "khách đã đến" sớm nhất trước giờ hẹn bao nhiêu phút');

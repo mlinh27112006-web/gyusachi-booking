@@ -257,7 +257,7 @@ async function finish(senderId, s, settings, hours) {
   try {
     const start = rules.validateSlot(s.date, s.time, settings, hours);
     const r = await reservationService.create({
-      source: 'staff', channel: s.channel || 'fanpage', tableId: s.tableId, party: s.party, start, holdMinutes: settings.hold_minutes,
+      source: 'staff', channel: s.channel || 'fanpage', tableId: null, party: s.party, start, holdMinutes: settings.hold_minutes,
       note: s.channel === 'website' ? 'Đặt qua chatbot trên website' : 'Đặt qua chatbot fanpage', lockToken: null,
       customer: { name: rules.validateName(s.name), phone: rules.normalizePhone(s.phone) },
       staffUser: { id: await getBotStaff() }, externalUserId: senderId,

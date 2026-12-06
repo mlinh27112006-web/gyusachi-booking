@@ -45,7 +45,7 @@
             <span class="field-label" id="lbl-party" data-i18n="party"></span>
             <div class="stepper" role="group" aria-labelledby="lbl-party">
               <button type="button" id="party-minus" aria-label="-">&minus;</button>
-              <output id="party-out" aria-live="polite"></output>
+              <label class="stepper-val"><input type="number" id="party-input" min="1" max="92" value="2" inputmode="numeric" aria-labelledby="lbl-party"><span id="party-unit" data-i18n="guestsUnit"></span></label>
               <button type="button" id="party-plus" aria-label="+">+</button>
             </div>
             <p class="notice" id="big-group" hidden></p>

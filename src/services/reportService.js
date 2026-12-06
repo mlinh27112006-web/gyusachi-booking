@@ -45,10 +45,11 @@ async function build(from, to) {
   // Thời gian bàn thực sự được giữ: lượt đã về thì tính đến giờ về, lượt khác tính hết giờ giữ bàn.
   // Không tính lượt hủy và lượt không đến (bàn đó được trả lại).
   const tables = await db.query(
-    `SELECT t.code, t.floor, t.capacity, count(r.id)::int AS n,
+    `SELECT t.code, t.floor, t.capacity, count(DISTINCT r.id)::int AS n,
             COALESCE(sum(extract(epoch FROM (LEAST(r.end_time, COALESCE(r.released_at, r.end_time)) - r.start_time)) / 60), 0)::int AS booked_min
        FROM dining_tables t
-       LEFT JOIN reservations r ON r.table_id = t.id AND ${RANGE_SQL} AND r.status IN ('confirmed','completed')
+       LEFT JOIN reservation_tables rt ON rt.table_id = t.id
+       LEFT JOIN reservations r ON r.id = rt.reservation_id AND ${RANGE_SQL} AND r.status IN ('confirmed','completed')
       WHERE t.is_active GROUP BY t.id ORDER BY t.floor, t.code`, p);
 
   const seatMin = await db.query(

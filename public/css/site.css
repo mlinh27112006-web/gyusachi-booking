@@ -89,6 +89,10 @@ button, input, textarea { font: inherit; color: inherit; }
 .stepper button { width: 48px; height: 48px; background: none; border: 0; font-size: 22px; cursor: pointer; color: var(--gold-soft); }
 .stepper button:disabled { color: var(--ash-text); cursor: not-allowed; }
 .stepper output { min-width: 96px; text-align: center; font-weight: 600; }
+.stepper-val { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 108px; padding: 0 6px; font-weight: 600; }
+.stepper-val input { width: 46px; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 700; text-align: right; padding: 4px 0; -moz-appearance: textfield; }
+.stepper-val input::-webkit-outer-spin-button, .stepper-val input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.stepper-val input:focus { outline: 2px solid var(--gold-soft); border-radius: 4px; }
 .notice { margin: 12px 0 0; padding: 10px 12px; border-left: 3px solid var(--gold); background: var(--panel-2); font-size: 14px; color: var(--gold-soft); }
 
 /* Giờ */

@@ -126,8 +126,8 @@ function staffChannel(user, requested) {
 async function staffParse(date, time, partyRaw) {
   const [settings, hours] = await Promise.all([getSettings(), getOpeningHours()]);
   const party = Number(partyRaw);
-  if (!Number.isInteger(party) || party < 1 || party > 8) {
-    throw new AppError(400, 'Số khách phải từ 1 đến 8 (tối đa theo bàn lớn nhất 8 chỗ)', 'INVALID_PARTY');
+  if (!Number.isInteger(party) || party < 1 || party > 92) {
+    throw new AppError(400, 'Số khách phải từ 1 đến 92 (tối đa tổng sức chứa toàn quán)', 'INVALID_PARTY');
   }
   const start = rules.validateSlot(date, time, settings, hours);
   return { party, start, holdMinutes: settings.hold_minutes };
@@ -228,12 +228,13 @@ async function staffAction(req, res, next) {
   } catch (err) { next(err); }
 }
 
-// PATCH /api/staff/reservations/:id  { tableId?, date?, time?, party? }
+// PATCH /api/staff/reservations/:id  { tableId?, date?, time?, party?, autoReassign? }
 async function staffUpdate(req, res, next) {
   try {
     const b = body(req);
     const input = {};
-    if (b.tableId !== undefined) input.tableId = rules.validateId(b.tableId);
+    if (b.autoReassign) input.autoReassign = true;
+    else if (b.tableId !== undefined && b.tableId !== null && String(b.tableId).trim() !== '') input.tableId = rules.validateId(b.tableId);
     if (b.date !== undefined) input.date = String(b.date);
     if (b.time !== undefined) input.time = String(b.time);
     if (b.party !== undefined) input.party = b.party;

@@ -69,7 +69,7 @@
           <section class="panel"><div class="panel-head"><h2>1. Ngày, giờ và số khách</h2></div>
             <div class="form-row">${dateNavHtml(st.date)}
               <label>Giờ <select id="f-time"></select></label>
-              <label>Số khách <input type="number" id="f-party" min="1" max="8" value="${Math.min(8, Math.max(1, st.party))}" inputmode="numeric"></label>
+              <label>Số khách <input type="number" id="f-party" min="1" max="92" value="${Math.min(92, Math.max(1, st.party))}" inputmode="numeric"></label>
               <label>Kênh <select id="f-ch">${chOptions}</select></label>
             </div>
             <div id="walkin-seat-wrap" style="margin-top:8px" hidden>
@@ -125,15 +125,16 @@
       function renderCapacityBanner() {
         const goBtn = $('#f-go');
         const err = $('#f-err');
-        const partyOk = Number.isInteger(st.party) && st.party >= 1 && st.party <= 8;
+        const partyOk = Number.isInteger(st.party) && st.party >= 1 && st.party <= 92;
         if (!st.time || !partyOk || !st.summary) {
           if (goBtn) goBtn.disabled = !st.time || !partyOk;
           return;
         }
         const fitFree = st.tables.filter((t) => t.selectable).length;
-        if (st.summary.freeCount === 0 || fitFree === 0) {
+        const totalFreeSeats = Number(st.summary.totalFreeSeats || 0);
+        if (st.summary.freeCount === 0 || fitFree === 0 || totalFreeSeats < st.party) {
           if (goBtn) goBtn.disabled = true;
-          if (err) err.textContent = `Khung giờ ${st.time} đã hết bàn cho nhóm ${st.party} khách.`;
+          if (err) err.textContent = `Khung giờ ${st.time} không đủ bàn trống cho nhóm ${st.party} khách (hiện còn ${totalFreeSeats} chỗ).`;
           return;
         }
         if (goBtn) goBtn.disabled = false;
@@ -147,7 +148,7 @@
         st.party = Number(e.target.value);
         clearTimeout(pt);
         pt = setTimeout(() => {
-          if (Number.isInteger(st.party) && st.party >= 1 && st.party <= 8) loadAvailability();
+          if (Number.isInteger(st.party) && st.party >= 1 && st.party <= 92) loadAvailability();
           else renderCapacityBanner();
         }, 300);
       });
@@ -190,12 +191,16 @@
         const done = $('#done'); done.hidden = false; $('#f').hidden = true;
         const phoneDisp = body.phone ? esc(body.phone) : 'Không có SĐT';
         const chLabel = { hotline: 'Hotline', fanpage: 'Fanpage', walkin: 'Trực tiếp tại quán' }[body.channel] || body.channel;
+        const hasGroup = Array.isArray(r.tables) && r.tables.length > 1;
+        const tableDetail = hasGroup
+          ? `ghép ${r.tables.length} bàn: ${r.tables.map((t) => `${esc(t.code.toUpperCase())} (${t.seats} khách)`).join(', ')} (tầng ${esc(r.floor)})`
+          : `bàn ${esc(r.tableCode.toUpperCase())} (tầng ${esc(r.floor)})`;
         const statusHint = body.seatNow
-          ? `Bàn <strong>${esc(r.tableCode.toUpperCase())}</strong> (tầng ${r.floor}) đã được chốt và chuyển sang trạng thái <strong>Đang dùng bàn</strong>.`
-          : `Bàn <strong>${esc(r.tableCode.toUpperCase())}</strong> (tầng ${r.floor}) đã được giữ chỗ và trừ khỏi quỹ bàn trống khung giờ ${esc(st.time)}.`;
+          ? `Đã xếp ${tableDetail} và chuyển sang trạng thái <strong>Đang dùng bàn</strong>.`
+          : `Đã giữ ${tableDetail} trong khung giờ ${esc(st.time)}.`;
         done.innerHTML = `<section class="panel ok-panel"><h2>Đã tạo đặt bàn</h2>
           <p class="code" aria-label="Mã đặt bàn">${esc(r.bookingCode)}</p>
-          <p><strong>${esc(body.name)}</strong> · ${phoneDisp} · Kênh: ${esc(chLabel)}<br>${R.fmtDate(st.date)} lúc ${esc(st.time)} · ${st.party} khách · bàn ${esc(r.tableCode.toUpperCase())} (tầng ${r.floor})</p>
+          <p><strong>${esc(body.name)}</strong> · ${phoneDisp} · Kênh: ${esc(chLabel)}<br>${R.fmtDate(st.date)} lúc ${esc(st.time)} · ${st.party} khách · ${tableDetail}</p>
           <p class="hint">${statusHint}</p>
           <div class="acts"><button type="button" class="btn primary" id="again">Tạo đặt bàn khác</button><a class="btn" href="#/reservations">Xem danh sách đặt bàn</a></div></section>`;
         Admin.toast(`Đã tạo ${r.bookingCode}`, true);

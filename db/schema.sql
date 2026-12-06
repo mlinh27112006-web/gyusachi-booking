@@ -89,7 +89,7 @@ CREATE TABLE reservations (
     booking_code  varchar(8) NOT NULL UNIQUE CHECK (booking_code ~ '^GYU-[0-9]{4}$'),
     customer_id   integer NOT NULL REFERENCES customers(id),
     table_id      integer NOT NULL REFERENCES dining_tables(id),
-    party_size    smallint NOT NULL CHECK (party_size BETWEEN 1 AND 8),
+    party_size    smallint NOT NULL CHECK (party_size BETWEEN 1 AND 92),
     start_time    timestamptz NOT NULL,
     -- end_time = giờ hẹn + 120 phút (đọc từ settings.hold_minutes).
     -- Khi nhân viên bấm "khách đã về" thì ứng dụng ghi end_time = giờ thực tế + thời gian dọn bàn
@@ -108,38 +108,72 @@ CREATE TABLE reservations (
     CHECK (released_at IS NULL OR status = 'completed'),
     CHECK (created_by IS NOT NULL OR channel = 'website'),
 
-    -- RÀNG BUỘC CỨNG CHỐNG TRÙNG: cùng một bàn không có hai lượt đang chiếm bàn
-    -- (confirmed, hoặc đã về nhưng còn trong thời gian dọn) mà khoảng thời gian giao nhau. Vi phạm -> lỗi SQLSTATE 23P01 -> API trả 409.
-    CONSTRAINT reservations_no_overlap
+    -- Ràng buộc chống trùng trên từng bàn nằm ở bảng reservation_tables (hỗ trợ cả đơn 1 bàn và đơn ghép nhiều bàn).
+    CONSTRAINT reservations_time_valid CHECK (end_time > start_time)
+);
+
+-- Bảng chi tiết các bàn được gán cho mỗi lượt đặt (1 bàn với đơn lẻ, nhiều bàn với đoàn đông như 18 khách).
+CREATE TABLE reservation_tables (
+    id             serial PRIMARY KEY,
+    reservation_id integer NOT NULL REFERENCES reservations(id) ON DELETE CASCADE,
+    table_id       integer NOT NULL REFERENCES dining_tables(id),
+    seats          smallint NOT NULL CHECK (seats BETWEEN 1 AND 8),
+    start_time     timestamptz NOT NULL,
+    end_time       timestamptz NOT NULL,
+    is_blocking    boolean NOT NULL DEFAULT true,
+    UNIQUE (reservation_id, table_id),
+    CONSTRAINT reservation_tables_no_overlap
         EXCLUDE USING gist (
             table_id WITH =,
             tstzrange(start_time, end_time, '[)') WITH &&
-        ) WHERE (status = 'confirmed' OR released_at IS NOT NULL)
+        ) WHERE (is_blocking)
 );
+
+CREATE INDEX idx_reservation_tables_res ON reservation_tables (reservation_id);
 
 CREATE INDEX idx_reservations_start  ON reservations (start_time);
 CREATE INDEX idx_reservations_status ON reservations (status, start_time);
 CREATE INDEX idx_reservations_cust   ON reservations (customer_id);
 
--- Số khách không được vượt sức chứa của bàn, bàn phải đang hoạt động.
+-- Bàn chính phải đang hoạt động; nếu là đơn 1 bàn thì số khách không vượt sức chứa bàn đó.
 CREATE FUNCTION trg_reservation_check_table() RETURNS trigger
 LANGUAGE plpgsql AS $$
 DECLARE
     v_capacity integer;
     v_active   boolean;
+    v_rt_count integer;
 BEGIN
     SELECT capacity, is_active INTO v_capacity, v_active
     FROM dining_tables WHERE id = NEW.table_id;
 
-    IF NEW.party_size > v_capacity THEN
-        RAISE EXCEPTION 'Bàn chỉ có % chỗ, không đủ cho % khách', v_capacity, NEW.party_size
-            USING ERRCODE = '23514';
-    END IF;
     IF NOT v_active AND (TG_OP = 'INSERT' OR NEW.table_id <> OLD.table_id) THEN
         RAISE EXCEPTION 'Bàn này đang ngừng sử dụng' USING ERRCODE = '23514';
     END IF;
+    IF TG_OP = 'UPDATE' THEN
+        SELECT count(*)::int INTO v_rt_count FROM reservation_tables WHERE reservation_id = NEW.id;
+        IF v_rt_count <= 1 AND NEW.party_size > v_capacity THEN
+            RAISE EXCEPTION 'Bàn chỉ có % chỗ, không đủ cho % khách', v_capacity, NEW.party_size
+                USING ERRCODE = '23514';
+        END IF;
+    END IF;
     RETURN NEW;
 END $$;
+
+-- Tự động đồng bộ thời gian và trạng thái giữ bàn sang bảng reservation_tables khi cập nhật đơn.
+CREATE FUNCTION trg_reservation_sync_tables() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    UPDATE reservation_tables
+       SET start_time = NEW.start_time,
+           end_time = NEW.end_time,
+           is_blocking = (NEW.status = 'confirmed' OR NEW.released_at IS NOT NULL)
+     WHERE reservation_id = NEW.id;
+    RETURN NEW;
+END $$;
+
+CREATE TRIGGER reservation_sync_tables
+    AFTER UPDATE OF status, released_at, start_time, end_time ON reservations
+    FOR EACH ROW EXECUTE FUNCTION trg_reservation_sync_tables();
 
 CREATE TRIGGER reservation_check_table
     BEFORE INSERT OR UPDATE OF table_id, party_size ON reservations
@@ -213,9 +247,9 @@ LANGUAGE sql STABLE AS $$
         WHERE t.is_active
           AND t.capacity >= p_party
           AND NOT EXISTS (
-              SELECT 1 FROM reservations r
-              WHERE r.table_id = t.id AND (r.status = 'confirmed' OR r.released_at IS NOT NULL)
-                AND tstzrange(r.start_time, r.end_time, '[)') && tstzrange(p_start, p_end, '[)'))
+              SELECT 1 FROM reservation_tables rt
+              WHERE rt.table_id = t.id AND rt.is_blocking
+                AND tstzrange(rt.start_time, rt.end_time, '[)') && tstzrange(p_start, p_end, '[)'))
           AND NOT EXISTS (
               SELECT 1 FROM table_locks l
               WHERE l.table_id = t.id AND l.expires_at > now()

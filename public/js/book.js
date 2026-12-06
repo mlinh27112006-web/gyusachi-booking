@@ -93,27 +93,38 @@
   }
 
   function renderParty() {
-    setText('party-out', `${state.party} ${t('guestsUnit')}`);
+    const max = (state.settings && state.settings.maxOnlinePartySize) || 92;
+    const inp = $('party-input');
+    if (inp) {
+      inp.max = String(max);
+      if (document.activeElement !== inp) inp.value = String(state.party);
+    }
+    setText('party-unit', t('guestsUnit'));
     const minus = $('party-minus');
     const plus = $('party-plus');
-    const max = (state.settings && state.settings.maxOnlinePartySize) || 8;
     if (minus) minus.disabled = state.party <= 1;
     if (plus) plus.disabled = state.party >= max;
     const big = $('big-group');
     if (big) {
-      big.hidden = state.party < max;
+      big.hidden = state.party <= 8;
       big.textContent = t('bigGroup', { max, hotline: (state.settings && state.settings.hotline) || '' });
     }
     updateSummary();
   }
 
-  function changeParty(delta) {
-    const max = (state.settings && state.settings.maxOnlinePartySize) || 8;
-    const next = Math.min(max, Math.max(1, state.party + delta));
-    if (next === state.party) return;
+  function setParty(rawVal, immediate = true) {
+    const max = (state.settings && state.settings.maxOnlinePartySize) || 92;
+    const num = Math.floor(Number(rawVal));
+    if (!Number.isFinite(num)) return;
+    const next = Math.min(max, Math.max(1, num));
+    const changed = next !== state.party;
     state.party = next;
     renderParty();
-    loadSlots();
+    if (changed && immediate) loadSlots();
+  }
+
+  function changeParty(delta) {
+    setParty(state.party + delta, true);
   }
 
   async function loadSlots() {
@@ -140,10 +151,13 @@
     const box = $('slots');
     if (!box) return;
     box.textContent = '';
-    if (state.slots.length === 0) {
+    if (state.slots.length === 0 || state.slots.every((s) => s.available === 0)) {
       const p = document.createElement('p');
       p.className = 'empty';
-      p.textContent = t('noSlots');
+      p.textContent = t('noSlots', {
+        party: state.party,
+        hotline: (state.settings && state.settings.hotline) || '',
+      });
       box.appendChild(p);
       return;
     }
@@ -296,14 +310,34 @@
       return;
     }
     state.date = vnToday();
-    state.party = Math.min(2, state.settings.maxOnlinePartySize || 8);
+    state.party = Math.min(2, state.settings.maxOnlinePartySize || 92);
     document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => I18N.setLang(b.dataset.lang, rerenderAll)));
     const minus = $('party-minus');
     const plus = $('party-plus');
+    const partyInp = $('party-input');
     const form = $('form');
     const again = $('book-again');
     if (minus) minus.addEventListener('click', () => changeParty(-1));
     if (plus) plus.addEventListener('click', () => changeParty(1));
+    let partyTimer = null;
+    if (partyInp) {
+      partyInp.addEventListener('input', () => {
+        clearTimeout(partyTimer);
+        const v = Number(partyInp.value);
+        if (!Number.isInteger(v) || v < 1) return;
+        const max = (state.settings && state.settings.maxOnlinePartySize) || 92;
+        const clamped = Math.min(max, v);
+        if (clamped !== v) partyInp.value = String(clamped);
+        setParty(clamped, false);
+        partyTimer = setTimeout(() => loadSlots(), 250);
+      });
+      partyInp.addEventListener('change', () => {
+        clearTimeout(partyTimer);
+        const v = Number(partyInp.value);
+        setParty(Number.isFinite(v) && v >= 1 ? v : 1, true);
+        partyInp.value = String(state.party);
+      });
+    }
     if (form) form.addEventListener('submit', submit);
     if (again) again.addEventListener('click', () => location.reload());
     rerenderAll();

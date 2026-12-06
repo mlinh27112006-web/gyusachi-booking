@@ -91,8 +91,22 @@ async function ensureWalkinChannel() {
   }
 }
 
-ensureWalkinChannel().finally(() => {
-  app.listen(config.port, () => {
-    console.log(`Server đang chạy tại http://localhost:${config.port}`);
+async function ensureMultiTableSupport() {
+  try {
+    const fs = require('fs');
+    const path = require('path');
+    const sql = fs.readFileSync(path.join(__dirname, '..', 'db', 'migrations', '007_multi_table_groups.sql'), 'utf8');
+    await db.query(sql);
+    await db.query("UPDATE settings SET value = '92' WHERE key = 'max_online_party_size' AND value::int < 92");
+  } catch (err) {
+    console.warn('Không thể tự động cập nhật bảng reservation_tables:', err.message);
+  }
+}
+
+ensureWalkinChannel()
+  .then(() => ensureMultiTableSupport())
+  .finally(() => {
+    app.listen(config.port, () => {
+      console.log(`Server đang chạy tại http://localhost:${config.port}`);
+    });
   });
-});

@@ -122,12 +122,16 @@
           return `<button type="button" class="btn sm ${m.cls}" data-tl-act="${k}" data-id="${r.id}">${m.label}</button>`;
         }).join('');
 
+        const isGroup = Array.isArray(r.tables) && r.tables.length > 1;
+        const splitText = isGroup
+          ? ` (${r.tables.map((t) => `${esc(t.code.toUpperCase())}: ${t.seats} khách`).join(', ')})`
+          : '';
         box.innerHTML = `
           <h2>Bàn ${esc(r.tableCode.toUpperCase())} <small class="muted">(Tầng ${r.floor})</small></h2>
-          <p><span class="badge ${esc(badge.c)}">${esc(badge.t)}</span> · <strong>${esc(r.bookingCode)}</strong></p>
+          <p><span class="badge ${esc(badge.c)}">${esc(badge.t)}</span> · <strong>${esc(r.bookingCode)}</strong>${isGroup ? ` · <strong>Ghép ${r.tables.length} bàn</strong>` : ''}</p>
           <div class="occ">
             <p><strong>Khách hàng:</strong> ${esc(r.customerName)} (${esc(r.customerPhone)})</p>
-            <p><strong>Số khách:</strong> ${r.partySize} người · <strong>Kênh:</strong> ${esc(R.CHANNEL[r.channel] || r.channel)}</p>
+            <p><strong>Số khách:</strong> ${r.partySize} người${splitText} · <strong>Kênh:</strong> ${esc(R.CHANNEL[r.channel] || r.channel)}</p>
             <p><strong>Khung giờ:</strong> ${esc(r.start.slice(11))} – ${esc(r.end.slice(11))} (${esc(R.fmtDate(r.start.slice(0, 10)))})</p>
             ${r.arrivedAt ? `<p><strong>Đã đến lúc:</strong> ${esc(r.arrivedAt.slice(11))}</p>` : ''}
             ${r.releasedAt ? `<p><strong>Đã về lúc:</strong> ${esc(r.releasedAt.slice(11))}</p>` : ''}
@@ -140,7 +144,8 @@
       function draw() {
         const visibleTables = TABLES.filter((t) => st.floor === 0 || t.floor === st.floor);
         const visibleIds = new Set(visibleTables.map((t) => t.code));
-        const dayBookings = st.list.filter((r) => visibleIds.has(r.tableCode));
+        const resCodes = (r) => (Array.isArray(r.tables) && r.tables.length > 0 ? r.tables.map((x) => x.code) : [r.tableCode]);
+        const dayBookings = st.list.filter((r) => resCodes(r).some((c) => visibleIds.has(c)));
         $('#tl-sum').textContent = `${dayBookings.length} đặt bàn (${R.fmtDate(st.date)})`;
 
         // Mốc giờ mỗi 60 phút từ 11:00 đến 22:00
@@ -155,7 +160,7 @@
         const nowLineHtml = showNow ? `<div class="tl-now-line" style="left:${pct(nowOff).toFixed(2)}%" title="Giờ hiện tại"></div>` : '';
 
         const rowsHtml = visibleTables.map((tb) => {
-          const items = st.list.filter((r) => r.tableCode === tb.code);
+          const items = st.list.filter((r) => resCodes(r).includes(tb.code));
           const barsHtml = items.map((r) => {
             const sOff = minsFromStart(r.start);
             const eOff = minsFromStart(r.end);
@@ -164,8 +169,11 @@
             const width = Math.max(2.2, right - left);
             const stInfo = R.statusOf(r);
             const activeCls = st.selId === r.id ? ' sel' : '';
-            const tip = `${r.bookingCode} · ${r.start.slice(11)}–${r.end.slice(11)} · ${r.customerName} (${r.partySize} khách) · ${stInfo.t}`;
-            const labelText = `${r.start.slice(11)}–${r.end.slice(11)} · ${r.partySize} khách`;
+            const isGroup = Array.isArray(r.tables) && r.tables.length > 1;
+            const alloc = isGroup ? r.tables.find((x) => x.code === tb.code) : null;
+            const seatInfo = alloc ? `${alloc.seats} khách (đoàn ${r.partySize}k)` : `${r.partySize} khách`;
+            const tip = `${r.bookingCode} · ${r.start.slice(11)}–${r.end.slice(11)} · ${r.customerName} (${seatInfo}) · ${stInfo.t}`;
+            const labelText = `${r.start.slice(11)}–${r.end.slice(11)} · ${seatInfo}`;
             return `<button type="button" class="tl-bar ${esc(stInfo.c)}${activeCls}" style="left:${left.toFixed(2)}%;width:${width.toFixed(2)}%" data-res-id="${r.id}" title="${esc(tip)}">
               <span>${esc(labelText)}</span>
             </button>`;
