@@ -207,9 +207,21 @@
 
   function fieldError(id, msg) { setText(id, msg || ''); }
 
+  function syncPartyFromInput() {
+    const inp = $('party-input');
+    if (!inp) return;
+    const max = (state.settings && state.settings.maxOnlinePartySize) || 92;
+    const v = Math.floor(Number(inp.value));
+    if (Number.isFinite(v) && v >= 1) {
+      state.party = Math.min(max, v);
+      inp.value = String(state.party);
+    }
+  }
+
   async function submit(ev) {
     ev.preventDefault();
     if (state.submitting) return;
+    syncPartyFromInput();
     if (!state.time) {
       toast(t('pickTimeRequired'));
       return;
@@ -303,43 +315,57 @@
 
   async function init() {
     I18N.apply();
-    try {
-      state.settings = await api('GET', '/api/settings');
-    } catch (e) {
-      toast(errText(e));
-      return;
-    }
     state.date = vnToday();
-    state.party = Math.min(2, state.settings.maxOnlinePartySize || 92);
-    document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => I18N.setLang(b.dataset.lang, rerenderAll)));
     const minus = $('party-minus');
     const plus = $('party-plus');
     const partyInp = $('party-input');
     const form = $('form');
     const again = $('book-again');
+
+    if (partyInp) {
+      const initialVal = Math.floor(Number(partyInp.value));
+      if (Number.isFinite(initialVal) && initialVal >= 1) {
+        state.party = Math.min(92, initialVal);
+      }
+    }
+
+    document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => I18N.setLang(b.dataset.lang, rerenderAll)));
     if (minus) minus.addEventListener('click', () => changeParty(-1));
     if (plus) plus.addEventListener('click', () => changeParty(1));
     let partyTimer = null;
     if (partyInp) {
       partyInp.addEventListener('input', () => {
         clearTimeout(partyTimer);
-        const v = Number(partyInp.value);
-        if (!Number.isInteger(v) || v < 1) return;
+        const v = Math.floor(Number(partyInp.value));
+        if (!Number.isFinite(v) || v < 1) return;
         const max = (state.settings && state.settings.maxOnlinePartySize) || 92;
         const clamped = Math.min(max, v);
         if (clamped !== v) partyInp.value = String(clamped);
         setParty(clamped, false);
-        partyTimer = setTimeout(() => loadSlots(), 250);
+        partyTimer = setTimeout(() => {
+          if (state.settings) loadSlots();
+        }, 250);
       });
       partyInp.addEventListener('change', () => {
         clearTimeout(partyTimer);
-        const v = Number(partyInp.value);
-        setParty(Number.isFinite(v) && v >= 1 ? v : 1, true);
+        const v = Math.floor(Number(partyInp.value));
+        setParty(Number.isFinite(v) && v >= 1 ? v : 1, !!state.settings);
         partyInp.value = String(state.party);
       });
     }
     if (form) form.addEventListener('submit', submit);
     if (again) again.addEventListener('click', () => location.reload());
+    renderParty();
+
+    try {
+      state.settings = await api('GET', '/api/settings');
+    } catch (e) {
+      toast(errText(e));
+      return;
+    }
+    syncPartyFromInput();
+    const max = state.settings.maxOnlinePartySize || 92;
+    state.party = Math.min(max, Math.max(1, state.party));
     rerenderAll();
     loadSlots();
   }
