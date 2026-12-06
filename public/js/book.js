@@ -53,20 +53,6 @@
   const dow = (d) => new Date(`${d}T00:00:00Z`).getUTCDay();
   const dm = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 
-  function updateSummary() {
-    const el = $('slot-summary');
-    if (!el) return;
-    if (!state.date || !state.time) {
-      el.textContent = t('pickTimeAutoHint');
-      return;
-    }
-    el.textContent = t('selectedSlotAuto', {
-      time: state.time,
-      date: dm(state.date),
-      party: state.party,
-    });
-  }
-
   function renderDates() {
     const box = $('dates');
     if (!box || !state.settings) return;
@@ -84,7 +70,6 @@
           state.date = d;
           state.time = null;
           renderDates();
-          updateSummary();
           loadSlots();
         }
       });
@@ -104,12 +89,6 @@
     const plus = $('party-plus');
     if (minus) minus.disabled = state.party <= 1;
     if (plus) plus.disabled = state.party >= max;
-    const big = $('big-group');
-    if (big) {
-      big.hidden = state.party <= 8;
-      big.textContent = t('bigGroup', { max, hotline: (state.settings && state.settings.hotline) || '' });
-    }
-    updateSummary();
   }
 
   function setParty(rawVal, immediate = true) {
@@ -138,8 +117,7 @@
       const cur = state.slots.find((s) => s.time === state.time);
       if (!cur || cur.available === 0) state.time = null;
       renderSlots();
-      updateSummary();
-    } catch (e) {
+      } catch (e) {
       if (my === slotsReq) {
         if (box) box.textContent = '';
         toast(errText(e));
@@ -189,8 +167,7 @@
           if (s.time !== state.time) {
             state.time = s.time;
             renderSlots();
-            updateSummary();
-            const formStep = $('form-step');
+              const formStep = $('form-step');
             if (formStep && window.matchMedia('(max-width: 900px)').matches) {
               formStep.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }
@@ -307,7 +284,6 @@
     renderDates();
     renderParty();
     renderSlots();
-    updateSummary();
     if (state.lastDone && $('done') && !$('done').hidden) {
       showDone(state.lastDone.r, state.lastDone.name, state.lastDone.phone);
     }

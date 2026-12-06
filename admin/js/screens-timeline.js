@@ -32,9 +32,9 @@
   const ACTION_META = {
     arrive:  { path: 'arrive',  label: 'Khách đã đến', cls: 'primary', confirm: null },
     release: { path: 'release', label: 'Khách đã về', cls: 'primary', confirm: (r) => ({ title: 'Khách đã về thật chưa?', text: `Bàn ${r.tableCode.toUpperCase()} (${r.customerName}) sẽ được dọn rồi mở lại cho khách khác.`, yes: 'Khách đã về', danger: false }) },
-    edit:    { path: 'edit',    label: 'Sửa lượt', cls: '', confirm: null },
+    edit:    { path: 'edit',    label: 'Sửa đặt bàn', cls: '', confirm: null },
     no_show: { path: 'no-show', label: 'Không đến', cls: '', confirm: (r) => ({ title: 'Đánh dấu khách không đến?', text: `${r.customerName} (${r.customerPhone}) sẽ bị tăng số lần không đến và trả lại bàn ${r.tableCode.toUpperCase()}.`, yes: 'Không đến', danger: true }) },
-    cancel:  { path: 'cancel',  label: 'Hủy lượt', cls: 'danger-ghost', confirm: (r) => ({ title: 'Hủy đặt bàn này?', text: `Lượt ${r.bookingCode} của ${r.customerName} sẽ bị hủy và trả lại bàn ${r.tableCode.toUpperCase()}.`, yes: 'Hủy đặt bàn', danger: true }) },
+    cancel:  { path: 'cancel',  label: 'Hủy đặt bàn', cls: 'danger-ghost', confirm: (r) => ({ title: 'Hủy đặt bàn này?', text: `Lượt ${r.bookingCode} của ${r.customerName} sẽ bị hủy và trả lại bàn ${r.tableCode.toUpperCase()}.`, yes: 'Hủy đặt bàn', danger: true }) },
   };
 
   function minsFromStart(localStr) {
