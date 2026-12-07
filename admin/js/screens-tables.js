@@ -82,7 +82,7 @@
           <section class="panel"><div class="panel-head"><h2>2. Thông tin khách</h2></div>
             <div class="form-grid">
               <label>Họ tên <input id="f-name" maxlength="100" autocomplete="off"></label>
-              <label>Số điện thoại (không bắt buộc) <input id="f-phone" inputmode="tel" maxlength="16" autocomplete="off"></label>
+              <label>Số điện thoại <input id="f-phone" inputmode="tel" maxlength="16" autocomplete="off"></label>
               <label class="wide">Ghi chú <input id="f-note" maxlength="300"></label>
               <label class="wide" id="fb-wrap" hidden>Mã người nhắn Facebook (nếu có) <input id="f-fb" maxlength="80" autocomplete="off"></label>
             </div>

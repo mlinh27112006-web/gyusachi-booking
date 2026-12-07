@@ -142,7 +142,7 @@
       dlg.innerHTML = `<form method="dialog" class="dlg" novalidate>
         <h2>Hủy đặt bàn ${esc(r.bookingCode)}?</h2>
         <p style="margin:0 0 10px">Khách <strong>${esc(r.customerName)}</strong> (${esc(r.customerPhone)}) – Bàn ${esc(r.tableCode.toUpperCase())}.</p>
-        <label>Lý do hủy đặt bàn (ghi vào ghi chú & nhật ký)<textarea name="reason" rows="3" maxlength="300" placeholder="Ví dụ: Khách gọi báo đổi lịch / bận việc đột xuất..."></textarea></label>
+        <label>Lý do hủy đặt bàn (ghi vào ghi chú & nhật ký)<textarea name="reason" rows="3" maxlength="300"></textarea></label>
         <p class="err" role="alert"></p>
         <div class="dlg-actions"><button type="button" class="btn" data-x>Đóng</button><button type="submit" class="btn danger">Xác nhận hủy</button></div>
       </form>`;
