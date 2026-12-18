@@ -8,12 +8,3 @@
 
 })();
 
-(function () {
-  const box = document.getElementById('cnt'); if (!box) return;
-  fetch('/api/stats/month').then((r) => r.json()).then((d) => {
-    if (!d || !(d.count >= 0)) return;
-    const el = document.getElementById('cnt-n'); box.hidden = false;
-    const end = d.count, t0 = performance.now();
-    (function tick(t) { const k = Math.min(1, (t - t0) / 1200); el.textContent = Math.round(end * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(tick); })(t0);
-  }).catch(() => {});
-})();
