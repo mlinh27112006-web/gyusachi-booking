@@ -7,6 +7,7 @@
       ct: 'Contact', hrs: 'Opening hours', wk: 'Mon – Fri', we: 'Sat – Sun', call: 'Call', map: 'View map', rights: 'All rights reserved.' }
   };
   const MAP = 'https://www.google.com/maps/search/?api=1&query=44+Tr%E1%BA%A7n+V%C4%83n+Tr%E1%BB%A9+%C4%90%C3%A0+N%E1%BA%B5ng';
+  const MAPQ = '44+Tr%E1%BA%A7n+V%C4%83n+Tr%E1%BB%A9,+%C4%90%C3%A0+N%E1%BA%B5ng';
   function render() {
     const t = T[(window.I18N && I18N.lang) === 'en' ? 'en' : 'vi'];
     let f = document.querySelector('footer.foot');
@@ -14,7 +15,8 @@
     f.className = 'foot site-foot';
     f.innerHTML = `
       <div class="sf-grid">
-        <div class="sf-brand"><div class="sf-logo"><img src="/img/logo.png" alt="" width="46" height="40"><span>GYU SACHI</span></div><p>${t.tag}</p></div>
+        <div class="sf-brand"><div class="sf-logo"><img src="/img/logo.png" alt="" width="46" height="40"><span>GYU SACHI</span></div><p>${t.tag}</p>
+          <div class="sf-map"><iframe title="${t.map}" src="https://www.google.com/maps?q=${MAPQ}&hl=${(window.I18N && I18N.lang) === 'en' ? 'en' : 'vi'}&z=17&output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe></div></div>
         <div><h4>${t.ex}</h4><a href="/about.html">${t.about}</a><a href="/menu.html">${t.menu}</a><a href="/book.html">${t.book}</a><a href="/lookup.html">${t.lookup}</a><a href="/recruitment.html">${t.jobs}</a></div>
         <div><h4>${t.ct}</h4><p>44 Trần Văn Trứ, Đà Nẵng</p><a href="tel:0934971972">0934 971 972</a><a href="${MAP}" target="_blank" rel="noopener">${t.map} →</a></div>
         <div><h4>${t.hrs}</h4><p>${t.wk}<br>10:30 – 14:00 · 16:30 – 22:00</p><p>${t.we}<br>10:30 – 22:00</p></div>
